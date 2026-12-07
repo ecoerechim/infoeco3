@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:infoeco3/menu.dart';
-import 'package:infoeco3/form_fields.dart';
+import 'package:infoeco_client/features/menu/presentation/pages/menu_page.dart';
+import 'package:infoeco_client/widgets/form_fields.dart';
 import '../controllers/auth_controller.dart';
 import '../states/auth_state.dart';
 
@@ -39,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
             const SnackBar(content: Text('Login realizado com sucesso!')),
           );
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (context) => const Menu()),
+            MaterialPageRoute(builder: (context) => const MenuPage()),
           );
         } else if (authController.state.status == AuthStatus.error) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -80,7 +80,6 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 30),
 
-                // Campo Identificador (Email, CPF ou Telefone)
                 CustomTextFormField(
                   label: 'E-mail, CPF ou Telefone',
                   controller: _identifierController,
