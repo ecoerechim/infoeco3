@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:infoeco3/core/storage/token_storage.dart';
+import 'package:infoeco_client/core/storage/token_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
