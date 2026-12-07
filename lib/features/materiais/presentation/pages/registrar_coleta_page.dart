@@ -1,12 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/network/authenticated_api_client.dart';
 import '../../../../core/storage/token_storage.dart';
-import '../../../../user_profile_service.dart';
 import '../../data/datasources/materiais_api_datasource.dart';
+import '../../data/models/coleta_model.dart';
 import '../../data/models/material_model.dart';
 import '../../data/repositories/materiais_repository_impl.dart';
 import '../controllers/materiais_controller.dart';
@@ -45,61 +43,15 @@ class _RegistrarColetaPageView extends StatefulWidget {
 }
 
 class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
-  final UserProfileService _userProfileService = UserProfileService();
   final Map<String, double> _quantidades = {};
-  List<MaterialModel> _fallbackMateriais = [];
-  bool _isLoadingFallback = true;
   String? _selectedMaterialId;
-
-  @override
-  void initState() {
-    super.initState();
-    _carregarFallbackMateriais();
-  }
-
-  Future<void> _carregarFallbackMateriais() async {
-    try {
-      final profile = await _userProfileService.getUserProfileInfo();
-      if (profile.prefeituraUid != null && profile.cooperativaUid != null) {
-        final doc = await FirebaseFirestore.instance
-            .collection('prefeituras')
-            .doc(profile.prefeituraUid)
-            .collection('cooperativas')
-            .doc(profile.cooperativaUid)
-            .get();
-
-        if (doc.exists && doc.data() != null) {
-          final data = doc.data()!;
-          if (data.containsKey('materiais')) {
-            final raw = Map<String, Map<String, dynamic>>.from(data['materiais']);
-            _fallbackMateriais = raw.entries.map((entry) {
-              return MaterialModel(
-                nome: entry.key,
-                preco: (entry.value['preco'] as num?)?.toDouble() ?? 0.0,
-                partilha: (entry.value['partilha'] ?? 'Individual').toString(),
-                status: MaterialStatus.ativo,
-              );
-            }).toList();
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Erro ao carregar materiais do Firestore: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoadingFallback = false;
-        });
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<MateriaisController>();
-    final materiaisAtivos = controller.materiais.isNotEmpty
-        ? controller.materiais.where((m) => m.status == MaterialStatus.ativo).toList()
-        : _fallbackMateriais;
+    final materiaisAtivos = controller.materiais
+        .where((m) => m.status == MaterialStatus.ativo)
+        .toList();
 
     if (_selectedMaterialId == null && materiaisAtivos.isNotEmpty) {
       _selectedMaterialId = materiaisAtivos.first.id ?? materiaisAtivos.first.nome;
@@ -120,7 +72,7 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
         title: const Text('Registrar Materiais Coletados'),
         backgroundColor: Colors.green,
       ),
-      body: (controller.isLoading && _isLoadingFallback)
+      body: controller.isLoading
           ? const Center(child: CircularProgressIndicator())
           : materiaisAtivos.isEmpty
               ? const Center(
@@ -141,6 +93,16 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (controller.errorMessage != null)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.all(12),
+                              color: Colors.red.shade50,
+                              child: Text(
+                                controller.errorMessage!,
+                                style: const TextStyle(color: Colors.red),
+                              ),
+                            ),
                           Card(
                             elevation: 3,
                             shape: RoundedRectangleBorder(
@@ -197,9 +159,9 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
                                     ),
                                     enabled: !widget.viewOnly,
                                     onChanged: (value) {
+                                      final parsed = double.tryParse(value.replaceAll(',', '.')) ?? 0.0;
                                       setState(() {
-                                        _quantidades[selectedMaterial.nome] =
-                                            double.tryParse(value) ?? 0.0;
+                                        _quantidades[selectedMaterial.nome] = parsed;
                                       });
                                     },
                                   ),
@@ -349,77 +311,21 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
+
+    final controller = context.read<MateriaisController>();
+
+    final coleta = ColetaModel(
+      materialId: material.id,
+      materialNome: material.nome,
+      quantidade: quantidade,
+      preco: material.preco,
+      valorTotal: valor,
+      partilha: material.partilha,
+    );
 
     try {
-      final profile = await _userProfileService.getUserProfileInfo();
-      final user = FirebaseAuth.instance.currentUser;
-      final prefeituraUid = profile.prefeituraUid;
-      final cooperativaUid = profile.cooperativaUid;
-
-      if (prefeituraUid != null && cooperativaUid != null && user != null) {
-        final firestore = FirebaseFirestore.instance;
-        final targetUid = profile.cooperadoUid ?? user.uid;
-
-        final cooperadoRef = firestore
-            .collection('prefeituras')
-            .doc(prefeituraUid)
-            .collection('cooperativas')
-            .doc(cooperativaUid)
-            .collection('cooperados')
-            .doc(targetUid);
-
-        final cooperativaRef = firestore
-            .collection('prefeituras')
-            .doc(prefeituraUid)
-            .collection('cooperativas')
-            .doc(cooperativaUid);
-
-        if (material.partilha == 'Individual') {
-          await firestore.runTransaction((transaction) async {
-            final cooperadoDoc = await transaction.get(cooperadoRef);
-            final cooperativaDoc = await transaction.get(cooperativaRef);
-
-            final matQtdCooperado = Map<String, dynamic>.from(
-                cooperadoDoc.data()?['materiais_qtd'] ?? {});
-            matQtdCooperado[material.nome] =
-                (matQtdCooperado[material.nome] as num? ?? 0) + quantidade;
-
-            final matQtdCooperativa = Map<String, dynamic>.from(
-                cooperativaDoc.data()?['materiais_qtd'] ?? {});
-            matQtdCooperativa[material.nome] =
-                (matQtdCooperativa[material.nome] as num? ?? 0) + quantidade;
-
-            transaction.update(cooperadoRef, {'materiais_qtd': matQtdCooperado});
-            transaction.update(cooperativaRef, {'materiais_qtd': matQtdCooperativa});
-          });
-        } else if (material.partilha == 'Geral') {
-          await firestore.runTransaction((transaction) async {
-            final cooperativaDoc = await transaction.get(cooperativaRef);
-
-            final matQtdGeral = Map<String, dynamic>.from(
-                cooperativaDoc.data()?['materiaisG_qtd'] ?? {});
-            matQtdGeral[material.nome] =
-                (matQtdGeral[material.nome] as num? ?? 0) + quantidade;
-
-            transaction.update(cooperativaRef, {'materiaisG_qtd': matQtdGeral});
-          });
-        }
-
-        await cooperativaRef.collection('coletas_materiais').add({
-          'user_uid': user.uid,
-          'cooperado_uid': targetUid,
-          'material': {
-            'material_name': material.nome,
-            'qtd': quantidade,
-            'preco': material.preco,
-            'valor': valor,
-          },
-          'data': FieldValue.serverTimestamp(),
-          'partilha_realizada': false,
-        });
-      }
-
+      await controller.registrarColeta(coleta);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

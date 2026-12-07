@@ -7,6 +7,8 @@ class RegisterRequest {
   final String telefone;
   final String? prefeituraNome;
   final String? prefeituraId;
+  final String? cooperativaId;
+  final String? idToken;
 
   RegisterRequest({
     required this.nome,
@@ -17,7 +19,24 @@ class RegisterRequest {
     required this.telefone,
     this.prefeituraNome,
     this.prefeituraId,
+    this.cooperativaId,
+    this.idToken,
   });
+
+  RegisterRequest copyWith({String? idToken}) {
+    return RegisterRequest(
+      nome: nome,
+      email: email,
+      password: password,
+      role: role,
+      documento: documento,
+      telefone: telefone,
+      prefeituraNome: prefeituraNome,
+      prefeituraId: prefeituraId,
+      cooperativaId: cooperativaId,
+      idToken: idToken ?? this.idToken,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{
@@ -29,12 +48,19 @@ class RegisterRequest {
       'telefone': telefone,
     };
 
+    if (idToken != null && idToken!.trim().isNotEmpty) {
+      map['idToken'] = idToken!.trim();
+    }
+
     if (prefeituraNome != null && prefeituraNome!.trim().isNotEmpty) {
       map['prefeituraNome'] = prefeituraNome!.trim();
       map['nomePrefeitura'] = prefeituraNome!.trim();
     }
     if (prefeituraId != null && prefeituraId!.trim().isNotEmpty) {
       map['prefeituraId'] = prefeituraId!.trim();
+    }
+    if (cooperativaId != null && cooperativaId!.trim().isNotEmpty) {
+      map['cooperativaId'] = cooperativaId!.trim();
     }
 
     return map;

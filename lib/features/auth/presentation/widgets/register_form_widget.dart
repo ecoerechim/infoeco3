@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/network/authenticated_api_client.dart';
+import '../../../../core/storage/token_storage.dart';
+import '../../../cooperativas/data/datasources/cooperativas_api_datasource.dart';
+import '../../../cooperativas/data/models/cooperativa_model.dart';
 import '../controllers/auth_controller.dart';
 import '../states/auth_state.dart';
 import '../../data/models/register_request.dart';
@@ -25,6 +29,9 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
   final _prefeituraNomeController = TextEditingController();
 
   String _selectedRole = 'cooperado'; // Default role
+  String? _selectedCooperativaId;
+  bool _isLoadingCooperativas = false;
+  List<CooperativaModel> _cooperativas = [];
 
   final _cpfFormatter = MaskTextInputFormatter(
     mask: '###.###.###-##',
@@ -42,6 +49,12 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _loadCooperativas();
+  }
+
+  @override
   void dispose() {
     _nomeController.dispose();
     _emailController.dispose();
@@ -53,20 +66,80 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
     super.dispose();
   }
 
+  Future<void> _loadCooperativas() async {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoadingCooperativas = true;
+    });
+
+    try {
+      final datasource = CooperativasApiDatasource(
+        AuthenticatedApiClient(TokenStorage()),
+      );
+      final cooperativas = await datasource.getPublicList();
+      if (!mounted) return;
+
+      setState(() {
+        _cooperativas = cooperativas.where((cooperativa) {
+          final id = cooperativa.id?.trim();
+          return id != null && id.isNotEmpty;
+        }).toList();
+
+        if (_selectedCooperativaId == null ||
+            !_cooperativas.any((value) => value.id == _selectedCooperativaId)) {
+          _selectedCooperativaId =
+              _cooperativas.isNotEmpty ? _cooperativas.first.id : null;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível carregar cooperativas: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingCooperativas = false;
+        });
+      }
+    }
+  }
+
   void _onRoleChanged(String? newRole) {
     if (newRole != null) {
       setState(() {
         _selectedRole = newRole;
         _documentoController.clear();
         _prefeituraNomeController.clear();
+        if (newRole != 'cooperado' && newRole != 'cooperativa') {
+          _selectedCooperativaId = null;
+        }
       });
+
+      if (newRole == 'cooperado' || newRole == 'cooperativa') {
+        _loadCooperativas();
+      }
     }
   }
 
   Future<void> _submit() async {
+    if ((_selectedRole == 'cooperado' || _selectedRole == 'cooperativa') &&
+        (_selectedCooperativaId == null ||
+            _selectedCooperativaId!.trim().isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content:
+              Text('Selecione uma cooperativa antes de concluir o cadastro.'),
+        ),
+      );
+      return;
+    }
+
     if (_formKey.currentState!.validate()) {
       final authController = context.read<AuthController>();
-      final phoneNumber = _telefoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final phoneNumber =
+          _telefoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
 
       // Passo 1: Enviar SMS de verificação
       await authController.sendVerificationCode(
@@ -102,6 +175,10 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
       prefeituraNome: _selectedRole == 'prefeitura'
           ? _prefeituraNomeController.text.trim()
           : null,
+      cooperativaId:
+          (_selectedRole == 'cooperado' || _selectedRole == 'cooperativa')
+              ? _selectedCooperativaId
+              : null,
     );
 
     await authController.register(request);
@@ -109,7 +186,9 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
     if (mounted) {
       if (authController.state.status == AuthStatus.error) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(authController.state.errorMessage ?? 'Erro ao cadastrar')),
+          SnackBar(
+              content: Text(
+                  authController.state.errorMessage ?? 'Erro ao cadastrar')),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -131,7 +210,8 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
         children: [
           const Text(
             'Preencha seus dados para começar',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green),
+            style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 30),
@@ -146,7 +226,8 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
             ),
             items: const [
               DropdownMenuItem(value: 'prefeitura', child: Text('Prefeitura')),
-              DropdownMenuItem(value: 'cooperativa', child: Text('Cooperativa')),
+              DropdownMenuItem(
+                  value: 'cooperativa', child: Text('Cooperativa')),
               DropdownMenuItem(value: 'cooperado', child: Text('Cooperado')),
             ],
             onChanged: authStatus == AuthStatus.loading ? null : _onRoleChanged,
@@ -180,7 +261,8 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.person),
             ),
-            validator: (value) => value == null || value.isEmpty ? 'Informe seu nome' : null,
+            validator: (value) =>
+                value == null || value.isEmpty ? 'Informe seu nome' : null,
           ),
           const SizedBox(height: 20),
 
@@ -211,7 +293,8 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
             ),
             keyboardType: TextInputType.phone,
             inputFormatters: [_telefoneFormatter],
-            validator: (value) => value == null || value.isEmpty ? 'Informe seu telefone' : null,
+            validator: (value) =>
+                value == null || value.isEmpty ? 'Informe seu telefone' : null,
           ),
           const SizedBox(height: 20),
 
@@ -236,6 +319,53 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
           ),
           const SizedBox(height: 20),
 
+          if (_selectedRole == 'cooperado' ||
+              _selectedRole == 'cooperativa') ...[
+            if (_isLoadingCooperativas)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            else if (_cooperativas.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Nenhuma cooperativa ativa disponível no momento.',
+                  style: TextStyle(color: Colors.orange),
+                ),
+              ),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedCooperativaId,
+              decoration: const InputDecoration(
+                labelText: 'Cooperativa vinculada',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.eco),
+              ),
+              hint: const Text('Selecione a cooperativa'),
+              items: _cooperativas
+                  .where((cooperativa) => cooperativa.id != null)
+                  .map(
+                    (cooperativa) => DropdownMenuItem<String>(
+                      value: cooperativa.id,
+                      child: Text(cooperativa.nome),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _isLoadingCooperativas
+                  ? null
+                  : (value) => setState(() => _selectedCooperativaId = value),
+              validator: (value) {
+                if ((_selectedRole == 'cooperado' ||
+                        _selectedRole == 'cooperativa') &&
+                    (value == null || value.trim().isEmpty)) {
+                  return 'Selecione uma cooperativa';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+
           // Senha
           TextFormField(
             controller: _passwordController,
@@ -245,7 +375,9 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
               prefixIcon: Icon(Icons.lock),
             ),
             obscureText: true,
-            validator: (value) => value != null && value.length < 4 ? 'Mínimo 4 caracteres' : null,
+            validator: (value) => value != null && value.length < 4
+                ? 'Mínimo 4 caracteres'
+                : null,
           ),
           const SizedBox(height: 20),
 
@@ -259,7 +391,9 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
             ),
             obscureText: true,
             validator: (value) {
-              if (value != _passwordController.text) return 'As senhas não coincidem';
+              if (value != _passwordController.text) {
+                return 'As senhas não coincidem';
+              }
               return null;
             },
           ),
@@ -271,13 +405,17 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
               padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: authStatus == AuthStatus.loading
                 ? const CircularProgressIndicator(color: Colors.white)
                 : const Text(
                     'CADASTRAR',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white),
                   ),
           ),
         ],
@@ -285,4 +423,3 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
     );
   }
 }
-
