@@ -14,16 +14,24 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<LoginResponse> login({
     required String identifier,
     required String password,
-  }) {
-    return datasource.login(
+  }) async {
+    final loginResponse = await datasource.login(
       identifier: identifier,
       password: password,
     );
+    final idToken = await firebaseDatasource.signInWithCustomToken(
+      loginResponse.firebaseCustomToken,
+    );
+    return datasource.getCurrentUser(idToken);
   }
 
   @override
-  Future<void> register(RegisterRequest request) {
-    return datasource.register(request);
+  Future<void> register(RegisterRequest request) async {
+    final idToken = await firebaseDatasource.linkEmailAndPassword(
+      email: request.email,
+      password: request.password,
+    );
+    await datasource.register(request.copyWith(idToken: idToken));
   }
 
   @override

@@ -3,6 +3,7 @@ import '../../domain/usecases/sign_in_use_case.dart';
 import '../../domain/usecases/register_use_case.dart';
 import '../states/auth_state.dart';
 import '../../../../core/storage/token_storage.dart';
+import '../../../../core/storage/session_storage.dart';
 import '../../data/models/register_request.dart';
 
 /// Controller responsável pela lógica de autenticação na camada de apresentação.
@@ -12,6 +13,7 @@ class AuthController extends ChangeNotifier {
   final SignInUseCase _signInUseCase;
   final RegisterUseCase _registerUseCase;
   final TokenStorage _tokenStorage;
+  final SessionStorage _sessionStorage = SessionStorage();
 
   AuthState _state = const AuthState();
   AuthState get state => _state;
@@ -23,8 +25,25 @@ class AuthController extends ChangeNotifier {
 
     try {
       final result = await _signInUseCase(identifier, password);
-      
+
+      if (result.accessToken.isEmpty || result.id == null || result.id!.isEmpty) {
+        throw const FormatException(
+          'A API não retornou uma sessão e um identificador de usuário válidos.',
+        );
+      }
       await _tokenStorage.saveToken(result.accessToken);
+
+      await _sessionStorage.clearSession();
+      await _sessionStorage.saveSession(
+        userId: result.id!,
+        role: result.role,
+        prefeituraId: result.prefeituraId,
+        cooperativaId: result.cooperativaId,
+        cooperadoId: result.role.toLowerCase() == 'cooperado' ? result.id : null,
+        userName: result.nome,
+      );
+
+      debugPrint('AuthController: Login realizado - role: ${result.role}, userId: ${result.id}, cooperativaId: ${result.cooperativaId}, prefeituraId: ${result.prefeituraId}');
 
       _state = _state.copyWith(
         status: AuthStatus.authenticated,
@@ -98,7 +117,7 @@ class AuthController extends ChangeNotifier {
 
     try {
       await _registerUseCase(request);
-      
+
       _state = _state.copyWith(
         status: AuthStatus.initial,
       );

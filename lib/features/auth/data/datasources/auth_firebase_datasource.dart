@@ -1,20 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:infoeco_client/core/utils/firebase_helper.dart';
 
 class AuthFirebaseDatasource {
   final FirebaseAuth? _auth;
 
   AuthFirebaseDatasource({FirebaseAuth? auth})
-      : _auth = auth ?? _getFirebaseAuthSafely();
-
-  static FirebaseAuth? _getFirebaseAuthSafely() {
-    try {
-      return FirebaseAuth.instance;
-    } catch (e) {
-      debugPrint('AuthFirebaseDatasource: Firebase Auth não disponível nesta plataforma: $e');
-      return null;
-    }
-  }
+      : _auth = auth ?? FirebaseHelper.auth;
 
   bool get isAvailable => _auth != null;
 
@@ -23,8 +15,13 @@ class AuthFirebaseDatasource {
     required Function(String verificationId) onCodeSent,
     required Function(String errorMessage) onVerificationFailed,
   }) async {
-    // Modo de Simulação para Desenvolvimento (Linux/Web/Emuladores com erro)
-    if (_auth == null || kDebugMode) {
+    if (_auth == null) {
+      if (!kDebugMode) {
+        onVerificationFailed(
+          'Serviço de autenticação Firebase não está configurado.',
+        );
+        return;
+      }
       debugPrint('AuthFirebaseDatasource: USANDO MODO DE SIMULAÇÃO (DEBUG)');
       await Future.delayed(const Duration(seconds: 1));
       onCodeSent('verificationId_debug_123456');
@@ -56,8 +53,9 @@ class AuthFirebaseDatasource {
     required String verificationId,
     required String smsCode,
   }) async {
-    // Validação para o modo de simulação
-    if ((_auth == null || kDebugMode) && verificationId == 'verificationId_debug_123456') {
+    if (_auth == null &&
+        kDebugMode &&
+        verificationId == 'verificationId_debug_123456') {
       if (smsCode == '123456') {
         debugPrint('AuthFirebaseDatasource: OTP Simulado validado com sucesso!');
         return;
@@ -79,5 +77,69 @@ class AuthFirebaseDatasource {
     } catch (e) {
       throw Exception('Código OTP inválido ou expirado');
     }
+  }
+
+  Future<String> signInWithCustomToken(String customToken) async {
+    final auth = _auth;
+    if (auth == null) {
+      throw StateError('Firebase Authentication não está disponível.');
+    }
+    if (customToken.trim().isEmpty) {
+      throw const FormatException('A API não retornou uma credencial Firebase.');
+    }
+
+    final credential = await auth.signInWithCustomToken(customToken);
+    return _idTokenFor(credential.user);
+  }
+
+  Future<String> linkEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    final auth = _auth;
+    final user = auth?.currentUser;
+    if (auth == null || user == null) {
+      throw StateError(
+        'Verifique o telefone antes de criar a conta com e-mail e senha.',
+      );
+    }
+
+    try {
+      final alreadyLinked = user.providerData.any(
+        (provider) =>
+            provider.providerId == EmailAuthProvider.PROVIDER_ID &&
+            provider.email?.toLowerCase() == email.trim().toLowerCase(),
+      );
+      if (alreadyLinked) {
+        return await _idTokenFor(user);
+      }
+
+      final credential = EmailAuthProvider.credential(
+        email: email.trim(),
+        password: password,
+      );
+      final linkedUser = await user.linkWithCredential(credential);
+      return await _idTokenFor(linkedUser.user);
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'email-already-in-use' ||
+          error.code == 'credential-already-in-use') {
+        throw Exception('Este e-mail já está vinculado a outra conta.');
+      }
+      if (error.code == 'weak-password') {
+        throw Exception('A senha deve ter pelo menos 6 caracteres.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> _idTokenFor(User? user) async {
+    if (user == null) {
+      throw StateError('Firebase não retornou um usuário autenticado.');
+    }
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) {
+      throw StateError('Firebase não retornou um ID token válido.');
+    }
+    return token;
   }
 }

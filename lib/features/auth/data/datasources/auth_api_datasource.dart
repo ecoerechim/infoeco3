@@ -1,13 +1,14 @@
 import 'dart:convert';
-import 'dart:developer' as developer;
 import 'package:http/http.dart' as http;
 import '../models/login_response.dart';
 import '../models/register_request.dart';
 
 class AuthApiDatasource {
-  final String baseUrl;
+  AuthApiDatasource(this.baseUrl, {http.Client? httpClient})
+      : _httpClient = httpClient ?? http.Client();
 
-  AuthApiDatasource(this.baseUrl);
+  final String baseUrl;
+  final http.Client _httpClient;
 
   Future<LoginResponse> login({
     required String identifier,
@@ -17,9 +18,8 @@ class AuthApiDatasource {
       'email': identifier,
       'password': password,
     });
-    developer.log('DEBUG: Login Request Body: $body');
 
-    final response = await http.post(
+    final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/auth/login'),
       headers: {
         'Content-Type': 'application/json',
@@ -27,11 +27,9 @@ class AuthApiDatasource {
       body: body,
     );
 
-    developer.log('DEBUG: Login Response Status: ${response.statusCode}');
-    developer.log('DEBUG: Login Response Body: ${response.body}');
-
     if (response.statusCode != 200) {
-      throw Exception('Erro no login (${response.statusCode}): ${response.body}');
+      throw Exception(
+          'Erro no login (${response.statusCode}): ${response.body}');
     }
 
     return LoginResponse.fromJson(
@@ -39,8 +37,30 @@ class AuthApiDatasource {
     );
   }
 
+  Future<LoginResponse> getCurrentUser(String idToken) async {
+    final response = await _httpClient.get(
+      Uri.parse('$baseUrl/api/auth/me'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $idToken',
+      },
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Não foi possível carregar o perfil (${response.statusCode}): ${response.body}',
+      );
+    }
+
+    final body = jsonDecode(response.body);
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Resposta de perfil inválida.');
+    }
+    return LoginResponse.fromJson(body, accessToken: idToken);
+  }
+
   Future<void> register(RegisterRequest request) async {
-    final response = await http.post(
+    final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/auth/registrar'),
       headers: {
         'Content-Type': 'application/json',
