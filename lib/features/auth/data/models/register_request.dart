@@ -8,6 +8,8 @@ class RegisterRequest {
   final String? prefeituraNome;
   final String? prefeituraId;
   final String? cooperativaId;
+  final String? cooperativaNome;
+  final String? endereco;
   final String? idToken;
 
   RegisterRequest({
@@ -20,6 +22,8 @@ class RegisterRequest {
     this.prefeituraNome,
     this.prefeituraId,
     this.cooperativaId,
+    this.cooperativaNome,
+    this.endereco,
     this.idToken,
   });
 
@@ -34,6 +38,8 @@ class RegisterRequest {
       prefeituraNome: prefeituraNome,
       prefeituraId: prefeituraId,
       cooperativaId: cooperativaId,
+      cooperativaNome: cooperativaNome,
+      endereco: endereco,
       idToken: idToken ?? this.idToken,
     );
   }
@@ -61,6 +67,12 @@ class RegisterRequest {
     }
     if (cooperativaId != null && cooperativaId!.trim().isNotEmpty) {
       map['cooperativaId'] = cooperativaId!.trim();
+    }
+    if (cooperativaNome != null && cooperativaNome!.trim().isNotEmpty) {
+      map['cooperativaNome'] = cooperativaNome!.trim();
+    }
+    if (endereco != null && endereco!.trim().isNotEmpty) {
+      map['endereco'] = endereco!.trim();
     }
 
     return map;

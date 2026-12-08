@@ -1,16 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:infoeco3/form_fields.dart';
+import 'package:infoeco_client/core/utils/firebase_helper.dart';
+import 'package:infoeco_client/widgets/form_fields.dart';
 
-// Tela para troca de senha
-class TrocaSenha extends StatefulWidget {
-  const TrocaSenha({super.key});
+class TrocaSenhaPage extends StatefulWidget {
+  const TrocaSenhaPage({super.key});
 
   @override
-  State<TrocaSenha> createState() => _TrocaSenhaState();
+  State<TrocaSenhaPage> createState() => _TrocaSenhaPageState();
 }
 
-class _TrocaSenhaState extends State<TrocaSenha> {
+class _TrocaSenhaPageState extends State<TrocaSenhaPage> {
   final _formKey = GlobalKey<FormState>();
   final _senhaAtualController = TextEditingController();
   final _novaSenhaController = TextEditingController();
@@ -29,7 +29,6 @@ class _TrocaSenhaState extends State<TrocaSenha> {
   }
 
   Future<void> _trocarSenha() async {
-    // Valida o formulário
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -38,9 +37,8 @@ class _TrocaSenhaState extends State<TrocaSenha> {
       _isLoading = true;
     });
 
-    User? user = FirebaseAuth.instance.currentUser;
+    User? user = FirebaseHelper.currentUser;
 
-    // Verifica se o usuário está logado
     if (user == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -55,7 +53,6 @@ class _TrocaSenhaState extends State<TrocaSenha> {
       return;
     }
 
-    // Verifica se o usuário tem um e-mail (necessário para reautenticação com senha)
     if (user.email == null || user.email!.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -75,22 +72,19 @@ class _TrocaSenhaState extends State<TrocaSenha> {
     final String novaSenha = _novaSenhaController.text;
 
     try {
-      // Reautentica o usuário com a senha atual para segurança
       AuthCredential credential = EmailAuthProvider.credential(
         email: email,
         password: senhaAtual,
       );
 
       await user.reauthenticateWithCredential(credential);
-
-      // Se a reautenticação for bem-sucedida, atualiza a senha
       await user.updatePassword(novaSenha);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Senha alterada com sucesso!')),
         );
-        Navigator.of(context).pop(); // Volta para a tela anterior
+        Navigator.of(context).pop();
       }
     } on FirebaseAuthException catch (e) {
       String errorMessage = 'Ocorreu um erro. Tente novamente.';
@@ -143,7 +137,6 @@ class _TrocaSenhaState extends State<TrocaSenha> {
                 children: [
                   const Icon(Icons.lock_reset, size: 80, color: Colors.green),
                   const SizedBox(height: 40),
-                  // Campo Senha Atual
                   CustomTextFormField(
                     label: 'Senha Atual',
                     controller: _senhaAtualController,
@@ -163,7 +156,6 @@ class _TrocaSenhaState extends State<TrocaSenha> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  // Campo Nova Senha
                   CustomTextFormField(
                     label: 'Nova Senha',
                     controller: _novaSenhaController,
@@ -186,7 +178,6 @@ class _TrocaSenhaState extends State<TrocaSenha> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  // Campo Confirmar Nova Senha
                   CustomTextFormField(
                     label: 'Confirmar Nova Senha',
                     controller: _confirmarNovaSenhaController,

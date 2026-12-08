@@ -27,6 +27,8 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
   final _documentoController = TextEditingController();
   final _telefoneController = TextEditingController();
   final _prefeituraNomeController = TextEditingController();
+  final _cooperativaNomeController = TextEditingController();
+  final _enderecoController = TextEditingController();
 
   String _selectedRole = 'cooperado'; // Default role
   String? _selectedCooperativaId;
@@ -63,6 +65,8 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
     _documentoController.dispose();
     _telefoneController.dispose();
     _prefeituraNomeController.dispose();
+    _cooperativaNomeController.dispose();
+    _enderecoController.dispose();
     super.dispose();
   }
 
@@ -112,19 +116,19 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
         _selectedRole = newRole;
         _documentoController.clear();
         _prefeituraNomeController.clear();
-        if (newRole != 'cooperado' && newRole != 'cooperativa') {
+        if (newRole != 'cooperado') {
           _selectedCooperativaId = null;
         }
       });
 
-      if (newRole == 'cooperado' || newRole == 'cooperativa') {
+      if (newRole == 'cooperado') {
         _loadCooperativas();
       }
     }
   }
 
   Future<void> _submit() async {
-    if ((_selectedRole == 'cooperado' || _selectedRole == 'cooperativa') &&
+    if (_selectedRole == 'cooperado' &&
         (_selectedCooperativaId == null ||
             _selectedCooperativaId!.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,9 +180,13 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
           ? _prefeituraNomeController.text.trim()
           : null,
       cooperativaId:
-          (_selectedRole == 'cooperado' || _selectedRole == 'cooperativa')
-              ? _selectedCooperativaId
-              : null,
+          _selectedRole == 'cooperado' ? _selectedCooperativaId : null,
+      cooperativaNome: _selectedRole == 'cooperativa'
+          ? _cooperativaNomeController.text.trim()
+          : null,
+      endereco: _selectedRole == 'cooperativa'
+          ? _enderecoController.text.trim()
+          : null,
     );
 
     await authController.register(request);
@@ -253,6 +261,35 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
             const SizedBox(height: 20),
           ],
 
+          if (_selectedRole == 'cooperativa') ...[
+            TextFormField(
+              controller: _cooperativaNomeController,
+              decoration: const InputDecoration(
+                labelText: 'Nome da cooperativa',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.eco),
+              ),
+              validator: (value) => _selectedRole == 'cooperativa' &&
+                      (value == null || value.trim().isEmpty)
+                  ? 'Informe o nome da cooperativa'
+                  : null,
+            ),
+            const SizedBox(height: 20),
+            TextFormField(
+              controller: _enderecoController,
+              decoration: const InputDecoration(
+                labelText: 'Endereço da cooperativa',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.location_on),
+              ),
+              validator: (value) => _selectedRole == 'cooperativa' &&
+                      (value == null || value.trim().isEmpty)
+                  ? 'Informe o endereço da cooperativa'
+                  : null,
+            ),
+            const SizedBox(height: 20),
+          ],
+
           // Nome
           TextFormField(
             controller: _nomeController,
@@ -319,8 +356,7 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
           ),
           const SizedBox(height: 20),
 
-          if (_selectedRole == 'cooperado' ||
-              _selectedRole == 'cooperativa') ...[
+          if (_selectedRole == 'cooperado') ...[
             if (_isLoadingCooperativas)
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
@@ -355,8 +391,7 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
                   ? null
                   : (value) => setState(() => _selectedCooperativaId = value),
               validator: (value) {
-                if ((_selectedRole == 'cooperado' ||
-                        _selectedRole == 'cooperativa') &&
+                if (_selectedRole == 'cooperado' &&
                     (value == null || value.trim().isEmpty)) {
                   return 'Selecione uma cooperativa';
                 }
