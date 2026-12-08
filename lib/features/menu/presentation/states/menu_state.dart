@@ -1,4 +1,4 @@
-import '../../../../user_profile_service.dart';
+import 'package:infoeco_client/features/perfil/data/datasources/user_profile_datasource.dart';
 
 class MenuState {
   final UserProfileInfo? profile;

@@ -1,4 +1,4 @@
-import '../../../../user_profile_service.dart';
+import 'package:infoeco_client/features/perfil/data/datasources/user_profile_datasource.dart';
 import '../../domain/entities/cooperative_option.dart';
 import '../../domain/repositories/menu_repository.dart';
 import '../datasources/menu_firebase_datasource.dart';

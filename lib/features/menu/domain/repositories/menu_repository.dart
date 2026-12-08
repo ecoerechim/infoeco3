@@ -1,4 +1,4 @@
-import '../../../../user_profile_service.dart';
+import 'package:infoeco_client/features/perfil/data/datasources/user_profile_datasource.dart';
 import '../entities/cooperative_option.dart';
 
 abstract class MenuRepository {

@@ -1,86 +1,61 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
+import 'package:infoeco_client/core/utils/firebase_helper.dart';
+import 'package:infoeco_client/core/storage/session_storage.dart';
+import 'package:infoeco_client/core/storage/token_storage.dart';
+import 'package:infoeco_client/core/network/authenticated_api_client.dart';
 
-import '../../../../user_profile_service.dart';
+import 'package:infoeco_client/features/perfil/data/datasources/user_profile_datasource.dart';
 import '../../domain/entities/cooperative_option.dart';
 
 class MenuFirebaseDatasource {
   MenuFirebaseDatasource({
     FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
     UserProfileService? userProfileService,
   })  : _providedAuth = auth,
-        _providedFirestore = firestore,
-        _userProfileService = userProfileService ?? UserProfileService();
+        _userProfileService = userProfileService ?? UserProfileService(),
+        _sessionStorage = SessionStorage();
 
   final FirebaseAuth? _providedAuth;
-  final FirebaseFirestore? _providedFirestore;
   final UserProfileService _userProfileService;
+  final SessionStorage _sessionStorage;
+  final TokenStorage _tokenStorage = TokenStorage();
 
-  FirebaseAuth? get _auth {
-    if (_providedAuth != null) return _providedAuth;
-    try {
-      return FirebaseAuth.instance;
-    } catch (e) {
-      debugPrint('Aviso: FirebaseAuth não disponível: $e');
-      return null;
-    }
-  }
+  FirebaseAuth? get _auth => _providedAuth ?? FirebaseHelper.auth;
 
-  FirebaseFirestore? get _firestore {
-    if (_providedFirestore != null) return _providedFirestore;
-    try {
-      return FirebaseFirestore.instance;
-    } catch (e) {
-      debugPrint('Aviso: FirebaseFirestore não disponível: $e');
-      return null;
-    }
-  }
-
-  Future<UserProfileInfo> loadUserProfile() async {
-    try {
-      // Verifica se o Firebase está ativo antes de chamar o serviço que depende dele
-      if (_auth == null) {
-        throw Exception('Firebase não inicializado');
-      }
-      return await _userProfileService.getUserProfileInfo();
-    } catch (e) {
-      debugPrint('Erro ao carregar perfil via Firebase: $e');
-      rethrow;
-    }
+  Future<UserProfileInfo> loadUserProfile() {
+    return _userProfileService.getUserProfileInfo();
   }
 
   Future<List<CooperativeOption>> loadCooperatives(String prefeituraUid) async {
-    final db = _firestore;
-    if (db == null) return [];
-
-    try {
-      final snapshot = await db
-          .collection('prefeituras')
-          .doc(prefeituraUid)
-          .collection('cooperativas')
-          .get();
-
-      return snapshot.docs
-          .map(
-            (doc) => CooperativeOption(
-              id: doc.id,
-              name: (doc.data()['nome'] as String?) ?? doc.id,
-            ),
-          )
-          .toList();
-    } catch (e) {
-      debugPrint('Erro ao carregar cooperativas via Firebase: $e');
-      return [];
+    final apiClient = AuthenticatedApiClient(_tokenStorage);
+    final response = await apiClient.request(
+      'GET',
+      '/api/cooperativas?prefeituraId=${Uri.encodeQueryComponent(prefeituraUid)}',
+      requireAuth: true,
+    );
+    final body = apiClient.decodeBody(response);
+    if (body is! List) {
+      throw const FormatException('Resposta de cooperativas inválida.');
     }
+
+    return body.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Cooperativa inválida na resposta da API.');
+      }
+      final id = item['id']?.toString();
+      if (id == null || id.isEmpty) {
+        throw const FormatException('Cooperativa sem identificador na API.');
+      }
+      return CooperativeOption(
+        id: id,
+        name: (item['nome'] ?? id).toString(),
+      );
+    }).toList();
   }
 
   Future<void> signOut() async {
-    try {
-      await _auth?.signOut();
-    } catch (e) {
-      debugPrint('Erro ao sair do Firebase: $e');
-    }
+    await _auth?.signOut();
+    await _tokenStorage.clear();
+    await _sessionStorage.clearSession();
   }
 }
