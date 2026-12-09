@@ -39,7 +39,8 @@ class _RegistrarColetaPageView extends StatefulWidget {
   final bool viewOnly;
 
   @override
-  State<_RegistrarColetaPageView> createState() => _RegistrarColetaPageViewState();
+  State<_RegistrarColetaPageView> createState() =>
+      _RegistrarColetaPageViewState();
 }
 
 class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
@@ -54,14 +55,15 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
         .toList();
 
     if (_selectedMaterialId == null && materiaisAtivos.isNotEmpty) {
-      _selectedMaterialId = materiaisAtivos.first.id ?? materiaisAtivos.first.nome;
+      _selectedMaterialId =
+          materiaisAtivos.first.id ?? materiaisAtivos.first.nome;
     }
 
     final selectedMaterial = materiaisAtivos.firstWhere(
       (m) => (m.id ?? m.nome) == _selectedMaterialId,
       orElse: () => materiaisAtivos.isNotEmpty
           ? materiaisAtivos.first
-          : MaterialModel(nome: '', preco: 0.0, partilha: 'Individual'),
+          : MaterialModel(nome: '', preco: 0.0, partilha: 'INDIVIDUAL'),
     );
 
     final quantidadeAtual = _quantidades[selectedMaterial.nome] ?? 0.0;
@@ -124,7 +126,7 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
                                   DropdownButtonFormField<String>(
                                     initialValue: _selectedMaterialId,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       border: OutlineInputBorder(),
                                     ),
                                     items: materiaisAtivos.map((m) {
@@ -132,7 +134,7 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
                                       return DropdownMenuItem<String>(
                                         value: idKey,
                                         child: Text(
-                                            '${m.nome} — R\$ ${m.preco.toStringAsFixed(2)}/kg (${m.partilha})'),
+                                            '${m.nome} — R\$ ${m.preco.toStringAsFixed(2)}/${m.unidadeMedida} (${m.partilha})'),
                                       );
                                     }).toList(),
                                     onChanged: widget.viewOnly
@@ -153,15 +155,19 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                             decimal: true),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Quantidade (kg)',
+                                    decoration: InputDecoration(
+                                      labelText:
+                                          'Quantidade (${selectedMaterial.unidadeMedida})',
                                       border: OutlineInputBorder(),
                                     ),
                                     enabled: !widget.viewOnly,
                                     onChanged: (value) {
-                                      final parsed = double.tryParse(value.replaceAll(',', '.')) ?? 0.0;
+                                      final parsed = double.tryParse(
+                                              value.replaceAll(',', '.')) ??
+                                          0.0;
                                       setState(() {
-                                        _quantidades[selectedMaterial.nome] = parsed;
+                                        _quantidades[selectedMaterial.nome] =
+                                            parsed;
                                       });
                                     },
                                   ),
@@ -190,6 +196,8 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
                                   const SizedBox(height: 16),
                                   ElevatedButton.icon(
                                     onPressed: widget.viewOnly ||
+                                            selectedMaterial.id == null ||
+                                            !quantidadeAtual.isFinite ||
                                             quantidadeAtual <= 0
                                         ? null
                                         : () => _confirmarEnvio(
@@ -293,7 +301,8 @@ class _RegistrarColetaPageViewState extends State<_RegistrarColetaPageView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Material: ${material.nome}'),
-            Text('Quantidade: ${quantidade.toStringAsFixed(2)} kg'),
+            Text(
+                'Quantidade: ${quantidade.toStringAsFixed(2)} ${material.unidadeMedida}'),
             Text('Partilha: ${material.partilha}'),
             Text('Valor Estimado: R\$ ${valor.toStringAsFixed(2)}'),
           ],

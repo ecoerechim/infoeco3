@@ -8,7 +8,6 @@ import '../../../cooperativas/data/models/cooperativa_model.dart';
 import '../controllers/auth_controller.dart';
 import '../states/auth_state.dart';
 import '../../data/models/register_request.dart';
-import './sms_verification_dialog.dart';
 
 class RegisterFormWidget extends StatefulWidget {
   const RegisterFormWidget({super.key});
@@ -141,31 +140,18 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
     }
 
     if (_formKey.currentState!.validate()) {
-      final authController = context.read<AuthController>();
-      final phoneNumber =
-          _telefoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-
-      // Passo 1: Enviar SMS de verificação
-      await authController.sendVerificationCode(
-        phoneNumber: phoneNumber,
-        onCodeSent: (verificationId) {
-          // Passo 2: Mostrar Diálogo de Verificação
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (context) => SmsVerificationDialog(
-              verificationId: verificationId,
-              onVerified: () => _completeRegistration(authController),
-            ),
-          );
-        },
-        onVerificationFailed: (errorMessage) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(errorMessage)),
-          );
-        },
-      );
+      await _completeRegistration(context.read<AuthController>());
     }
+  }
+
+  String? _selectedCooperativaCnpjOrId() {
+    for (final cooperativa in _cooperativas) {
+      if (cooperativa.id == _selectedCooperativaId) {
+        final cnpj = cooperativa.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
+        return cnpj.isNotEmpty ? cnpj : cooperativa.id;
+      }
+    }
+    return _selectedCooperativaId;
   }
 
   Future<void> _completeRegistration(AuthController authController) async {
@@ -180,7 +166,7 @@ class _RegisterFormWidgetState extends State<RegisterFormWidget> {
           ? _prefeituraNomeController.text.trim()
           : null,
       cooperativaId:
-          _selectedRole == 'cooperado' ? _selectedCooperativaId : null,
+          _selectedRole == 'cooperado' ? _selectedCooperativaCnpjOrId() : null,
       cooperativaNome: _selectedRole == 'cooperativa'
           ? _cooperativaNomeController.text.trim()
           : null,
