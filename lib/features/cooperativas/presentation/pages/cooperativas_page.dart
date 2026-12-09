@@ -9,7 +9,12 @@ import '../../data/repositories/cooperativas_repository_impl.dart';
 import '../controllers/cooperativas_controller.dart';
 
 class CooperativasPage extends StatelessWidget {
-  const CooperativasPage({super.key});
+  const CooperativasPage({
+    required this.prefeituraId,
+    super.key,
+  });
+
+  final String prefeituraId;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +23,7 @@ class CooperativasPage extends StatelessWidget {
         CooperativasRepositoryImpl(
           CooperativasApiDatasource(
             AuthenticatedApiClient(context.read<TokenStorage>()),
+            prefeituraId: prefeituraId,
           ),
         ),
       )..load(),
@@ -67,7 +73,8 @@ class _CooperativasPageViewState extends State<_CooperativasPageView> {
     final query = _searchController.text.trim().toLowerCase();
 
     final visible = controller.cooperativas.where((item) {
-      if (_selectedStatusFilter != null && item.status != _selectedStatusFilter) {
+      if (_selectedStatusFilter != null &&
+          item.status != _selectedStatusFilter) {
         return false;
       }
       final searchable = [
@@ -110,7 +117,8 @@ class _CooperativasPageViewState extends State<_CooperativasPageView> {
                   FilterChip(
                     label: const Text('Todos'),
                     selected: _selectedStatusFilter == null,
-                    onSelected: (_) => setState(() => _selectedStatusFilter = null),
+                    onSelected: (_) =>
+                        setState(() => _selectedStatusFilter = null),
                   ),
                   const SizedBox(width: 8),
                   ...CooperativaStatus.values.map((status) {
@@ -245,7 +253,8 @@ class _CooperativasPageViewState extends State<_CooperativasPageView> {
             return DataRow(cells: [
               DataCell(Text(item.nome)),
               DataCell(Text(_formatCnpj(item.cnpj))),
-              DataCell(Text('${item.email}\n${_formatTelefone(item.telefone)}')),
+              DataCell(
+                  Text('${item.email}\n${_formatTelefone(item.telefone)}')),
               DataCell(Text(item.endereco)),
               DataCell(_statusChip(item.status)),
               DataCell(
@@ -299,16 +308,13 @@ class _CooperativasPageViewState extends State<_CooperativasPageView> {
     final controller = context.read<CooperativasController>();
     final formKey = GlobalKey<FormState>();
     final nomeController = TextEditingController(text: model?.nome ?? '');
-    final cnpjController =
-        TextEditingController(text: model != null ? _formatCnpj(model.cnpj) : '');
+    final cnpjController = TextEditingController(
+        text: model != null ? _formatCnpj(model.cnpj) : '');
     final emailController = TextEditingController(text: model?.email ?? '');
     final telefoneController = TextEditingController(
         text: model != null ? _formatTelefone(model.telefone) : '');
     final enderecoController =
         TextEditingController(text: model?.endereco ?? '');
-    CooperativaStatus selectedStatus =
-        model?.status ?? CooperativaStatus.pendente;
-
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -355,21 +361,6 @@ class _CooperativasPageViewState extends State<_CooperativasPageView> {
                       controller: enderecoController,
                       decoration: const InputDecoration(labelText: 'Endereço'),
                     ),
-                    if (model != null) ...[
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<CooperativaStatus>(
-                        initialValue: selectedStatus,
-                        items: CooperativaStatus.values.map((status) {
-                          return DropdownMenuItem(
-                            value: status,
-                            child: Text(status.label),
-                          );
-                        }).toList(),
-                        onChanged: (value) =>
-                            selectedStatus = value ?? selectedStatus,
-                        decoration: const InputDecoration(labelText: 'Status'),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -394,7 +385,6 @@ class _CooperativasPageViewState extends State<_CooperativasPageView> {
                   telefone:
                       telefoneController.text.replaceAll(RegExp(r'[^0-9]'), ''),
                   endereco: enderecoController.text.trim(),
-                  status: selectedStatus,
                 );
 
                 try {

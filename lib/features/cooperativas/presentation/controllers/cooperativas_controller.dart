@@ -36,6 +36,22 @@ class CooperativasController extends ChangeNotifier {
     }
   }
 
+  Future<void> loadPublic() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      cooperativas = await _repository.getPublicList();
+      errorMessage = null;
+    } catch (e) {
+      errorMessage = _formatError(e);
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> create(CooperativaModel model) async {
     isLoading = true;
     errorMessage = null;
@@ -62,7 +78,7 @@ class CooperativasController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.update(model.id!, model.toCreatePayload());
+      await _repository.update(model.id!, model.toUpdatePayload());
       await load();
     } catch (e) {
       errorMessage = _formatError(e);

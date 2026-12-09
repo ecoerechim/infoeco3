@@ -11,6 +11,9 @@ class CooperativasRepositoryImpl implements CooperativasRepository {
   Future<List<CooperativaModel>> getAll() => _datasource.getAll();
 
   @override
+  Future<List<CooperativaModel>> getPublicList() => _datasource.getPublicList();
+
+  @override
   Future<CooperativaModel> create(Map<String, dynamic> payload) =>
       _datasource.create(payload);
 

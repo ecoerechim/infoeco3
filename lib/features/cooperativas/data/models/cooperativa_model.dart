@@ -63,7 +63,12 @@ class CooperativaModel {
       telefone: (json['telefone'] ?? '').toString(),
       endereco: (json['endereco'] ?? '').toString(),
       status: CooperativaStatusExtension.fromValue(
-        json['status'] ?? json['situacao'] ?? json['statusCooperativa'],
+        json['ativa'] == null
+            ? json['status'] ?? json['situacao'] ?? json['statusCooperativa']
+            : (json['ativa'] == true ||
+                    json['ativa'].toString().toLowerCase() == 'true'
+                ? 'ativa'
+                : 'inativa'),
       ),
     );
   }
@@ -76,7 +81,7 @@ class CooperativaModel {
       'email': email,
       'telefone': telefone,
       'endereco': endereco,
-      'status': status.name,
+      'status': status.name.toUpperCase(),
     };
   }
 
@@ -87,7 +92,16 @@ class CooperativaModel {
       'email': email,
       'telefone': telefone,
       'endereco': endereco,
-      'status': status.name,
+    };
+  }
+
+  Map<String, dynamic> toUpdatePayload() {
+    return {
+      'nome': nome,
+      'cnpj': cnpj,
+      'email': email,
+      'telefone': telefone,
+      'endereco': endereco,
     };
   }
 }
