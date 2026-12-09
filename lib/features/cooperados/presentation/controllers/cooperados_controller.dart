@@ -54,7 +54,7 @@ class CooperadosController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.update(model.id!, model.toCreatePayload());
+      await _repository.update(model.id!, model.toUpdatePayload());
       await load();
     } catch (e) {
       errorMessage = e.toString();

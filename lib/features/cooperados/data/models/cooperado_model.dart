@@ -1,4 +1,4 @@
-enum CooperadoStatus { pendente, ativo, inativo }
+enum CooperadoStatus { pendente, ativo, inativo, rejeitado }
 
 extension CooperadoStatusExtension on CooperadoStatus {
   String get label {
@@ -9,6 +9,8 @@ extension CooperadoStatusExtension on CooperadoStatus {
         return 'Ativo';
       case CooperadoStatus.inativo:
         return 'Inativo';
+      case CooperadoStatus.rejeitado:
+        return 'Rejeitado';
     }
   }
 
@@ -25,6 +27,10 @@ extension CooperadoStatusExtension on CooperadoStatus {
       case 'inactive':
       case 'desativado':
         return CooperadoStatus.inativo;
+      case 'rejeitado':
+      case 'rejeitada':
+      case 'rejected':
+        return CooperadoStatus.rejeitado;
       default:
         return CooperadoStatus.pendente;
     }
@@ -68,7 +74,7 @@ class CooperadoModel {
       'cpf': cpf,
       'telefone': telefone,
       'email': email,
-      'status': status.name,
+      'status': status.name.toUpperCase(),
     };
   }
 
@@ -78,7 +84,16 @@ class CooperadoModel {
       'cpf': cpf,
       'telefone': telefone,
       'email': email,
-      'status': status.name,
+    };
+  }
+
+  Map<String, dynamic> toUpdatePayload() {
+    return {
+      'nome': nome,
+      'cpf': cpf,
+      'telefone': telefone,
+      'email': email,
+      'status': status.name.toUpperCase(),
     };
   }
 }

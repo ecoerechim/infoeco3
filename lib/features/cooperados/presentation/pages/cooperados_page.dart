@@ -9,7 +9,12 @@ import '../../data/repositories/cooperados_repository_impl.dart';
 import '../controllers/cooperados_controller.dart';
 
 class CooperadosPage extends StatelessWidget {
-  const CooperadosPage({super.key});
+  const CooperadosPage({
+    required this.cooperativaId,
+    super.key,
+  });
+
+  final String cooperativaId;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +23,7 @@ class CooperadosPage extends StatelessWidget {
         CooperadosRepositoryImpl(
           CooperadosApiDatasource(
             AuthenticatedApiClient(context.read<TokenStorage>()),
+            cooperativaId: cooperativaId,
           ),
         ),
       )..load(),
@@ -272,6 +278,9 @@ class _CooperadosPageViewState extends State<_CooperadosPageView> {
         break;
       case CooperadoStatus.inativo:
         color = Colors.grey;
+        break;
+      case CooperadoStatus.rejeitado:
+        color = Colors.red;
         break;
       case CooperadoStatus.pendente:
       default:
