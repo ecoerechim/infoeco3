@@ -31,9 +31,9 @@ class AuthenticatedApiClient {
     String method,
     String path, {
     Map<String, dynamic>? body,
-    bool requireAuth = true,
+    bool requireAuth = false,
   }) async {
-    final token = await _tokenStorage.getValidToken();
+    final token = requireAuth ? await _tokenStorage.getValidToken() : null;
 
     if (requireAuth && (token == null || token.isEmpty)) {
       throw ApiException(
@@ -45,7 +45,8 @@ class AuthenticatedApiClient {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      if (requireAuth && token != null && token.isNotEmpty)
+        'Authorization': 'Bearer $token',
     };
 
     final uri = Uri.parse('$_baseUrl$path');
@@ -97,6 +98,48 @@ class AuthenticatedApiClient {
       );
     }
 
+    return response;
+  }
+
+  Future<http.Response> requestMultipart(
+    String path, {
+    required Map<String, String> fields,
+    required List<int> fileBytes,
+    required String fileName,
+    required String fileField,
+  }) async {
+    final token = await _tokenStorage.getValidToken();
+    if (token == null || token.isEmpty) {
+      throw ApiException(
+        401,
+        'Não autorizado: sessão ausente ou expirada. Faça login novamente.',
+      );
+    }
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$_baseUrl$path'),
+    )
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Bearer $token'
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes(
+        fileField,
+        fileBytes,
+        filename: fileName,
+      ));
+
+    final streamedResponse =
+        await _httpClient.send(request).timeout(ApiConfig.timeout);
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 401) {
+      await _tokenStorage.clear();
+      throw ApiException(401, _extractMessage(response.body));
+    }
+    if (response.statusCode >= 400) {
+      throw ApiException(response.statusCode, _extractMessage(response.body));
+    }
     return response;
   }
 

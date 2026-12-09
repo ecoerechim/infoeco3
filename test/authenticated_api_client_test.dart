@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:infoeco3/core/network/authenticated_api_client.dart';
-import 'package:infoeco3/core/storage/token_storage.dart';
+import 'package:infoeco_client/core/network/authenticated_api_client.dart';
+import 'package:infoeco_client/core/storage/token_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +40,7 @@ void main() {
       );
 
       await expectLater(
-        apiClient.request('GET', '/api/cooperativas'),
+        apiClient.request('GET', '/api/cooperativas', requireAuth: true),
         throwsA(isA<ApiException>().having((e) => e.statusCode, 'statusCode', 401)),
       );
     });
@@ -62,11 +62,34 @@ void main() {
         httpClient: mockClient,
       );
 
-      final response = await apiClient.request('GET', '/api/cooperativas');
+      final response = await apiClient.request(
+        'GET',
+        '/api/cooperativas',
+        requireAuth: true,
+      );
 
       expect(response.statusCode, 200);
       expect(capturedHeaders, isNotNull);
       expect(capturedHeaders!['Authorization'], 'Bearer $validJwt');
+    });
+
+    test('Omits Authorization by default for public backend endpoints',
+        () async {
+      Map<String, String>? capturedHeaders;
+      final mockClient = MockClient((request) async {
+        capturedHeaders = request.headers;
+        return http.Response('[]', 200);
+      });
+      final apiClient = AuthenticatedApiClient(
+        tokenStorage,
+        baseUrl: 'http://localhost:8086',
+        httpClient: mockClient,
+      );
+
+      await apiClient.request('GET', '/api/public');
+
+      expect(capturedHeaders, isNotNull);
+      expect(capturedHeaders!.containsKey('Authorization'), isFalse);
     });
 
     test('Clears token and throws 401 ApiException when server returns 401', () async {
