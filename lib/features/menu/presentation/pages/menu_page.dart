@@ -3,8 +3,13 @@ import 'package:provider/provider.dart';
 
 import 'package:infoeco_client/features/auth/data/models/login_response.dart';
 import 'package:infoeco_client/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:infoeco_client/features/ajuda/presentation/pages/ajuda_page.dart';
+import 'package:infoeco_client/features/calendario/presentation/pages/calendario_page.dart';
 import 'package:infoeco_client/features/cooperativas/presentation/pages/cooperativas_page.dart';
 import 'package:infoeco_client/features/cooperados/presentation/pages/cooperados_page.dart';
+import 'package:infoeco_client/features/configuracoes/presentation/pages/configuracoes_page.dart';
+import 'package:infoeco_client/features/documentos/presentation/pages/documentos_page.dart';
+import 'package:infoeco_client/features/financeiro/presentation/pages/finance_page.dart';
 import 'package:infoeco_client/features/materiais/presentation/pages/materiais_coletados_page.dart';
 import 'package:infoeco_client/features/materiais/presentation/pages/materiais_page.dart';
 import 'package:infoeco_client/features/materiais/presentation/pages/registrar_coleta_page.dart';
@@ -96,7 +101,8 @@ class _MenuPageState extends State<MenuPage> {
 
     if (state.isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Menu'), backgroundColor: Colors.green),
+        appBar:
+            AppBar(title: const Text('Menu'), backgroundColor: Colors.green),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
@@ -115,7 +121,8 @@ class _MenuPageState extends State<MenuPage> {
 
     if (profile == null || profile.role == UserRole.unknown) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Menu'), backgroundColor: Colors.green),
+        appBar:
+            AppBar(title: const Text('Menu'), backgroundColor: Colors.green),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -206,7 +213,8 @@ class _MenuPageState extends State<MenuPage> {
                     _menuItem(
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const PerfilPage()),
+                        MaterialPageRoute(
+                            builder: (context) => const PerfilPage()),
                       ),
                       text: 'PERFIL',
                       color: const Color.fromARGB(255, 255, 179, 65),
@@ -216,7 +224,8 @@ class _MenuPageState extends State<MenuPage> {
                     else if (isPrefeitura)
                       ..._buildPrefeituraButtons(context, profile.prefeituraUid)
                     else if (isCooperativa)
-                      ..._buildCooperativaButtons(context, profile.cooperativaUid)
+                      ..._buildCooperativaButtons(
+                          context, profile.cooperativaUid)
                     else if (isCooperado)
                       ..._buildCooperadoButtons(context),
                   ],
@@ -231,13 +240,25 @@ class _MenuPageState extends State<MenuPage> {
 
   List<Widget> _buildAdminButtons(BuildContext context) {
     return [
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 20.0),
-        child: Text(
-          'Funções administrativas em desenvolvimento.',
-          style: TextStyle(fontSize: 16, color: Colors.grey),
-          textAlign: TextAlign.center,
-        ),
+      _menuItem(
+        onPressed: () => _openPage(context, const DocumentosPage()),
+        text: 'GERENCIAR DOCUMENTOS',
+        color: Colors.blueGrey,
+      ),
+      _menuItem(
+        onPressed: () => _openPage(context, const CalendarioPage()),
+        text: 'CALENDÁRIO',
+        color: Colors.orange,
+      ),
+      _menuItem(
+        onPressed: () => _openPage(context, const ConfiguracoesPage()),
+        text: 'CONFIGURAÇÕES',
+        color: const Color.fromARGB(255, 255, 179, 65),
+      ),
+      _menuItem(
+        onPressed: () => _openPage(context, const AjudaPage()),
+        text: 'AJUDA',
+        color: Colors.teal,
       ),
     ];
   }
@@ -269,38 +290,68 @@ class _MenuPageState extends State<MenuPage> {
         color: Colors.teal,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const CalendarioPage()),
         text: 'AGENDAR REUNIÕES',
         color: Colors.indigo,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const DocumentosPage()),
         text: 'CONSULTAR DOCUMENTOS',
         color: Colors.blueGrey,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const DocumentosPage()),
         text: 'APROVAR DOCUMENTOS',
         color: Colors.blueGrey,
       ),
       _menuItem(
         onPressed: () => _abrirComoCooperativa(
             context,
-            (coopUid, prefUid) => const MateriaisPage(viewOnly: true)),
+            (coopUid, prefUid) => MateriaisPage(
+                  viewOnly: true,
+                  cooperativaId: coopUid,
+                )),
         text: 'GERENCIAR TIPOS DE MATERIAIS',
         color: Colors.orange,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const FinancePage(prefeitura: true),
+          ),
+        ),
         text: 'HISTÓRICO FINANCEIRO',
         color: Colors.deepPurple,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const ConfiguracoesPage()),
         text: 'CONFIGURAÇÕES',
         color: const Color.fromARGB(255, 255, 179, 65),
       ),
+      _menuItem(
+        onPressed: () => _openPage(context, const AjudaPage()),
+        text: 'AJUDA',
+        color: Colors.teal,
+      ),
     ];
+  }
+
+  void _openFinanceForCooperativa(BuildContext context, String? cooperativaId) {
+    final id = cooperativaId?.trim();
+    if (id == null || id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Não foi possível identificar a Cooperativa.')),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => FinancePage(cooperativaId: id),
+      ),
+    );
   }
 
   List<Widget> _buildCooperativaButtons(
@@ -330,7 +381,10 @@ class _MenuPageState extends State<MenuPage> {
         color: Colors.green,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const RegistrarColetaPage()),
+        ),
         text: 'REGISTRAR COLETA',
         color: Colors.indigo,
       ),
@@ -345,13 +399,13 @@ class _MenuPageState extends State<MenuPage> {
         color: Colors.orange,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openFinanceForCooperativa(context, cooperativaId),
         text: 'REGISTRAR VENDA',
         color: Colors.blue,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
-        text: 'REGISTRAR ESTOQUE',
+        onPressed: () => _openFinanceForCooperativa(context, cooperativaId),
+        text: 'CONSULTAR ESTOQUE',
         color: Colors.blue,
       ),
       _menuItem(
@@ -363,57 +417,90 @@ class _MenuPageState extends State<MenuPage> {
         color: const Color.fromARGB(255, 255, 179, 65),
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
-        text: 'EDITAR REGISTROS',
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => MateriaisColetadosPage(
+              cooperativaId: cooperativaId,
+            ),
+          ),
+        ),
+        text: 'CONSULTAR REGISTROS',
         color: Colors.deepPurple,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
-        text: 'GERAR PARTILHAS',
+        onPressed: () => _openFinanceForCooperativa(context, cooperativaId),
+        text: 'CONSULTAR PARTILHAS',
         color: Colors.cyan,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
-        text: 'CONFIRMAR PAGAMENTOS',
+        onPressed: () => _openFinanceForCooperativa(context, cooperativaId),
+        text: 'CONSULTAR PAGAMENTOS',
         color: Colors.cyan,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openFinanceForCooperativa(context, cooperativaId),
         text: 'CONSULTAR HISTÓRICO',
         color: Colors.deepPurple,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const DocumentosPage()),
         text: 'ENVIAR DOCUMENTOS',
         color: Colors.teal,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const DocumentosPage()),
         text: 'ATUALIZAR DOCUMENTOS',
         color: Colors.teal,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const DocumentosPage()),
         text: 'CONSULTAR VENCIMENTOS',
         color: Colors.blueGrey,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const CalendarioPage()),
         text: 'CALENDÁRIO',
         color: Colors.orange,
       ),
       _menuItem(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const PresencasCooperativaPage()),
+          MaterialPageRoute(
+              builder: (context) => const PresencasCooperativaPage()),
         ),
         text: 'GERENCIAR PRESENÇAS',
         color: const Color.fromARGB(255, 255, 196, 0),
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () {
+          final id = cooperativaId?.trim();
+          if (id == null || id.isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('Não foi possível identificar a Cooperativa.')),
+            );
+            return;
+          }
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => MateriaisColetadosPage(cooperativaId: id),
+            ),
+          );
+        },
+        text: 'CONSULTAR COLETAS DA COOPERATIVA',
+        color: Colors.amber,
+      ),
+      _menuItem(
+        onPressed: () => _openPage(context, const ConfiguracoesPage()),
         text: 'CONFIGURAÇÕES',
         color: const Color.fromARGB(255, 255, 179, 65),
+      ),
+      _menuItem(
+        onPressed: () => _openPage(context, const AjudaPage()),
+        text: 'AJUDA',
+        color: Colors.teal,
       ),
     ];
   }
@@ -455,47 +542,64 @@ class _MenuPageState extends State<MenuPage> {
       _menuItem(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const MateriaisColetadosPage()),
+          MaterialPageRoute(
+              builder: (context) => const MateriaisColetadosPage()),
         ),
         text: 'MATERIAIS EM MEU NOME',
         color: const Color.fromARGB(255, 255, 179, 65),
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const FinancePage(cooperado: true),
+          ),
+        ),
         text: 'CONSULTAR PARTILHAS',
         color: const Color.fromARGB(255, 29, 145, 64),
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const FinancePage(cooperado: true),
+          ),
+        ),
         text: 'CONSULTAR PAGAMENTOS',
         color: const Color.fromARGB(255, 29, 145, 64),
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const DocumentosPage()),
         text: 'CONSULTAR DOCUMENTOS',
         color: Colors.teal,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const CalendarioPage()),
         text: 'CONFIRMAR PRESENÇA REUNIÕES',
         color: Colors.orange,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const CalendarioPage()),
         text: 'CONSULTAR CALENDÁRIO',
         color: Colors.orange,
       ),
       _menuItem(
-        onPressed: () => _showDevelopmentSnack(context),
+        onPressed: () => _openPage(context, const ConfiguracoesPage()),
         text: 'CONFIGURAÇÕES',
         color: const Color.fromARGB(255, 255, 179, 65),
+      ),
+      _menuItem(
+        onPressed: () => _openPage(context, const AjudaPage()),
+        text: 'AJUDA',
+        color: Colors.teal,
       ),
     ];
   }
 
-  void _showDevelopmentSnack(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Tela em desenvolvimento.')),
+  void _openPage(BuildContext context, Widget page) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => page),
     );
   }
 

@@ -1,5 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:infoeco_client/core/utils/firebase_helper.dart';
 import 'package:infoeco_client/core/storage/session_storage.dart';
 import 'package:infoeco_client/core/storage/token_storage.dart';
 import 'package:infoeco_client/core/network/authenticated_api_client.dart';
@@ -9,18 +7,13 @@ import '../../domain/entities/cooperative_option.dart';
 
 class MenuFirebaseDatasource {
   MenuFirebaseDatasource({
-    FirebaseAuth? auth,
     UserProfileService? userProfileService,
-  })  : _providedAuth = auth,
-        _userProfileService = userProfileService ?? UserProfileService(),
+  })  : _userProfileService = userProfileService ?? UserProfileService(),
         _sessionStorage = SessionStorage();
 
-  final FirebaseAuth? _providedAuth;
   final UserProfileService _userProfileService;
   final SessionStorage _sessionStorage;
   final TokenStorage _tokenStorage = TokenStorage();
-
-  FirebaseAuth? get _auth => _providedAuth ?? FirebaseHelper.auth;
 
   Future<UserProfileInfo> loadUserProfile() {
     return _userProfileService.getUserProfileInfo();
@@ -54,7 +47,6 @@ class MenuFirebaseDatasource {
   }
 
   Future<void> signOut() async {
-    await _auth?.signOut();
     await _tokenStorage.clear();
     await _sessionStorage.clearSession();
   }
