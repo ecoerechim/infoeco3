@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../utils/firebase_helper.dart';
 
 class TokenStorage {
   static const String _tokenKey = 'access_token';
@@ -49,7 +48,9 @@ class TokenStorage {
           final expirationDate =
               DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
           // Add 5 second buffer for clock skew
-          return DateTime.now().add(const Duration(seconds: 5)).isAfter(expirationDate);
+          return DateTime.now()
+              .add(const Duration(seconds: 5))
+              .isAfter(expirationDate);
         }
       }
       return false;
@@ -67,11 +68,6 @@ class TokenStorage {
 
   /// Returns the stored token if valid, or clears and returns null if expired or missing.
   Future<String?> getValidToken() async {
-    final firebaseToken = await FirebaseHelper.getIdTokenSafely();
-    if (firebaseToken != null && firebaseToken.trim().isNotEmpty) {
-      return firebaseToken.trim();
-    }
-
     final token = await getToken();
     if (token == null) return null;
 

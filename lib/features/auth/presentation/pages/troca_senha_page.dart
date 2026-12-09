@@ -1,6 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:infoeco_client/core/utils/firebase_helper.dart';
+import 'package:http/http.dart' as http;
+import 'package:infoeco_client/core/config/api_config.dart';
+import 'package:infoeco_client/core/storage/token_storage.dart';
 import 'package:infoeco_client/widgets/form_fields.dart';
 
 class TrocaSenhaPage extends StatefulWidget {
@@ -37,48 +40,29 @@ class _TrocaSenhaPageState extends State<TrocaSenhaPage> {
       _isLoading = true;
     });
 
-    User? user = FirebaseHelper.currentUser;
-
-    if (user == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'Usuário não está logado. Por favor, faça login novamente.')),
-        );
-      }
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    if (user.email == null || user.email!.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'A troca de senha não é aplicável para contas sem e-mail (ex: login por telefone).')),
-        );
-      }
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    final String email = user.email!;
     final String senhaAtual = _senhaAtualController.text;
     final String novaSenha = _novaSenhaController.text;
 
     try {
-      AuthCredential credential = EmailAuthProvider.credential(
-        email: email,
-        password: senhaAtual,
-      );
+      final token = await TokenStorage().getValidToken();
+      if (token == null || token.isEmpty) {
+        throw Exception('Usuário não está logado. Faça login novamente.');
+      }
 
-      await user.reauthenticateWithCredential(credential);
-      await user.updatePassword(novaSenha);
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/api/auth/senha/trocar'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'senhaAtual': senhaAtual,
+          'novaSenha': novaSenha,
+        }),
+      );
+      if (response.statusCode != 200) {
+        throw Exception(response.body);
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -86,17 +70,8 @@ class _TrocaSenhaPageState extends State<TrocaSenhaPage> {
         );
         Navigator.of(context).pop();
       }
-    } on FirebaseAuthException catch (e) {
-      String errorMessage = 'Ocorreu um erro. Tente novamente.';
-      if (e.code == 'wrong-password') {
-        errorMessage = 'A senha atual está incorreta.';
-      } else if (e.code == 'weak-password') {
-        errorMessage =
-            'A nova senha é muito fraca (deve ter no mínimo 6 caracteres).';
-      } else if (e.code == 'requires-recent-login') {
-        errorMessage =
-            'Esta operação é sensível e requer autenticação recente. Por favor, faça login novamente.';
-      }
+    } on Exception catch (e) {
+      String errorMessage = e.toString().replaceFirst('Exception: ', '');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(errorMessage)),
@@ -151,8 +126,8 @@ class _TrocaSenhaPageState extends State<TrocaSenhaPage> {
                       icon: Icon(_senhaAtualVisivel
                           ? Icons.visibility
                           : Icons.visibility_off),
-                      onPressed: () =>
-                          setState(() => _senhaAtualVisivel = !_senhaAtualVisivel),
+                      onPressed: () => setState(
+                          () => _senhaAtualVisivel = !_senhaAtualVisivel),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -173,8 +148,8 @@ class _TrocaSenhaPageState extends State<TrocaSenhaPage> {
                       icon: Icon(_novaSenhaVisivel
                           ? Icons.visibility
                           : Icons.visibility_off),
-                      onPressed: () =>
-                          setState(() => _novaSenhaVisivel = !_novaSenhaVisivel),
+                      onPressed: () => setState(
+                          () => _novaSenhaVisivel = !_novaSenhaVisivel),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -192,8 +167,8 @@ class _TrocaSenhaPageState extends State<TrocaSenhaPage> {
                       icon: Icon(_confirmarSenhaVisivel
                           ? Icons.visibility
                           : Icons.visibility_off),
-                      onPressed: () => setState(
-                          () => _confirmarSenhaVisivel = !_confirmarSenhaVisivel),
+                      onPressed: () => setState(() =>
+                          _confirmarSenhaVisivel = !_confirmarSenhaVisivel),
                     ),
                   ),
                   const SizedBox(height: 40),
