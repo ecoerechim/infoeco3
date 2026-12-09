@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/authenticated_api_client.dart';
+import '../../data/models/coleta_model.dart';
 import '../../data/models/material_model.dart';
 import '../../domain/repositories/materiais_repository.dart';
 
@@ -12,6 +13,17 @@ class MateriaisController extends ChangeNotifier {
   bool isLoading = false;
   String? errorMessage;
   List<MaterialModel> materiais = [];
+  List<ColetaModel> coletas = [];
+
+  List<ColetaModel> get coletasIndividuais =>
+      coletas.where((c) => c.partilha.toLowerCase() == 'individual').toList();
+
+  List<ColetaModel> get coletasGerais =>
+      coletas.where((c) => c.partilha.toLowerCase() == 'geral').toList();
+
+  double get valorTotalEstimadoColetas {
+    return coletasIndividuais.fold(0.0, (sum, item) => sum + item.valorTotal);
+  }
 
   String _formatError(Object e) {
     if (e is ApiException) {
@@ -89,6 +101,60 @@ class MateriaisController extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
       rethrow;
+    }
+  }
+
+  Future<void> registrarColeta(ColetaModel coleta) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _repository.registrarColeta(coleta);
+      errorMessage = null;
+    } catch (e) {
+      errorMessage = _formatError(e);
+      rethrow;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> carregarColetasDoCooperado() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      coletas = await _repository.getColetasDoCooperado();
+      errorMessage = null;
+    } catch (e) {
+      errorMessage = _formatError(e);
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> carregarColetas(String? cooperativaId) {
+    if (cooperativaId == null) return carregarColetasDoCooperado();
+    return carregarColetasDaCooperativa(cooperativaId);
+  }
+
+  Future<void> carregarColetasDaCooperativa([String? cooperativaId]) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      coletas = await _repository.getColetasDaCooperativa(cooperativaId);
+      errorMessage = null;
+    } catch (e) {
+      errorMessage = _formatError(e);
+    } finally {
+      isLoading = false;
+      notifyListeners();
     }
   }
 }

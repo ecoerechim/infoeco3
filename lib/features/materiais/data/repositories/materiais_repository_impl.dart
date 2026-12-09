@@ -1,5 +1,6 @@
 import '../../domain/repositories/materiais_repository.dart';
 import '../datasources/materiais_api_datasource.dart';
+import '../models/coleta_model.dart';
 import '../models/material_model.dart';
 
 class MateriaisRepositoryImpl implements MateriaisRepository {
@@ -36,5 +37,20 @@ class MateriaisRepositoryImpl implements MateriaisRepository {
   @override
   Future<void> deleteMaterial(String id) {
     return _datasource.delete(id);
+  }
+
+  @override
+  Future<ColetaModel> registrarColeta(ColetaModel coleta) {
+    return _datasource.registrarColeta(coleta.toCreatePayload());
+  }
+
+  @override
+  Future<List<ColetaModel>> getColetasDoCooperado() {
+    return _datasource.getColetasDoCooperado();
+  }
+
+  @override
+  Future<List<ColetaModel>> getColetasDaCooperativa([String? cooperativaId]) {
+    return _datasource.getColetasDaCooperativa(cooperativaId);
   }
 }

@@ -17,6 +17,8 @@ class MaterialFormDialog extends StatefulWidget {
 class _MaterialFormDialogState extends State<MaterialFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nomeController;
+  late final TextEditingController _descricaoController;
+  late final TextEditingController _unidadeController;
   late final TextEditingController _precoController;
   late String _partilha;
   late MaterialStatus _status;
@@ -25,16 +27,22 @@ class _MaterialFormDialogState extends State<MaterialFormDialog> {
   void initState() {
     super.initState();
     _nomeController = TextEditingController(text: widget.material?.nome ?? '');
+    _descricaoController =
+        TextEditingController(text: widget.material?.descricao ?? '');
+    _unidadeController =
+        TextEditingController(text: widget.material?.unidadeMedida ?? 'kg');
     _precoController = TextEditingController(
       text: widget.material != null ? widget.material!.preco.toString() : '',
     );
-    _partilha = widget.material?.partilha ?? 'Individual';
+    _partilha = (widget.material?.partilha ?? 'INDIVIDUAL').toUpperCase();
     _status = widget.material?.status ?? MaterialStatus.ativo;
   }
 
   @override
   void dispose() {
     _nomeController.dispose();
+    _descricaoController.dispose();
+    _unidadeController.dispose();
     _precoController.dispose();
     super.dispose();
   }
@@ -42,13 +50,16 @@ class _MaterialFormDialogState extends State<MaterialFormDialog> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    final preco = double.tryParse(_precoController.text.trim()) ?? 0.0;
+    final precoStr = _precoController.text.trim().replaceAll(',', '.');
+    final preco = double.tryParse(precoStr) ?? 0.0;
 
     final model = MaterialModel(
       id: widget.material?.id,
       nome: _nomeController.text.trim(),
       preco: preco,
       partilha: _partilha,
+      descricao: _descricaoController.text.trim(),
+      unidadeMedida: _unidadeController.text.trim(),
       status: _status,
     );
 
@@ -82,18 +93,44 @@ class _MaterialFormDialogState extends State<MaterialFormDialog> {
               ),
               const SizedBox(height: 16),
               TextFormField(
-                controller: _precoController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                controller: _descricaoController,
                 decoration: const InputDecoration(
-                  labelText: 'Valor / kg (R\$)',
+                  labelText: 'Descrição',
+                  border: OutlineInputBorder(),
+                ),
+                maxLength: 500,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _unidadeController,
+                decoration: const InputDecoration(
+                  labelText: 'Unidade de medida',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Informe a unidade de medida'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _precoController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Preço por unidade (R\$)',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Informe o valor por kg';
                   }
-                  if (double.tryParse(value.trim()) == null) {
+                  final parsed =
+                      double.tryParse(value.trim().replaceAll(',', '.'));
+                  if (parsed == null || !parsed.isFinite) {
                     return 'Informe um número válido';
+                  }
+                  if (parsed < 0) {
+                    return 'O valor por kg não pode ser negativo';
                   }
                   return null;
                 },
@@ -106,8 +143,9 @@ class _MaterialFormDialogState extends State<MaterialFormDialog> {
                   border: OutlineInputBorder(),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'Individual', child: Text('Individual')),
-                  DropdownMenuItem(value: 'Geral', child: Text('Geral')),
+                  DropdownMenuItem(
+                      value: 'INDIVIDUAL', child: Text('Individual')),
+                  DropdownMenuItem(value: 'GERAL', child: Text('Geral')),
                 ],
                 onChanged: (value) {
                   if (value != null) {

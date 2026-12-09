@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/network/authenticated_api_client.dart';
 import '../../../../core/storage/token_storage.dart';
-import '../../../../xlsx_exporter.dart';
+import 'package:infoeco_client/core/utils/xlsx_exporter.dart';
 import '../../data/datasources/materiais_api_datasource.dart';
 import '../../data/models/material_model.dart';
 import '../../data/repositories/materiais_repository_impl.dart';
@@ -14,9 +14,11 @@ class MateriaisPage extends StatelessWidget {
   const MateriaisPage({
     super.key,
     this.viewOnly = false,
+    this.cooperativaId,
   });
 
   final bool viewOnly;
+  final String? cooperativaId;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +27,7 @@ class MateriaisPage extends StatelessWidget {
         MateriaisRepositoryImpl(
           MateriaisApiDatasource(
             AuthenticatedApiClient(context.read<TokenStorage>()),
+            cooperativaId: cooperativaId,
           ),
         ),
       )..load(),
@@ -53,7 +56,12 @@ class _MateriaisPageViewState extends State<_MateriaisPageView> {
   }
 
   Future<void> _exportMateriaisXlsx(List<MaterialModel> items) async {
-    final headers = ['Material', 'Valor/kg (R\$)', 'Tipo de Partilha', 'Status'];
+    final headers = [
+      'Material',
+      'Valor/unidade (R\$)',
+      'Tipo de Partilha',
+      'Status',
+    ];
     final rows = items.map((m) {
       return [
         m.nome,
@@ -71,7 +79,8 @@ class _MateriaisPageViewState extends State<_MateriaisPageView> {
     );
   }
 
-  Future<void> _openForm(BuildContext context, [MaterialModel? material]) async {
+  Future<void> _openForm(BuildContext context,
+      [MaterialModel? material]) async {
     final controller = context.read<MateriaisController>();
     final result = await showDialog<MaterialModel>(
       context: context,
@@ -168,7 +177,8 @@ class _MateriaisPageViewState extends State<_MateriaisPageView> {
           IconButton(
             icon: const Icon(Icons.download),
             tooltip: 'Exportar Relatório',
-            onPressed: visible.isEmpty ? null : () => _exportMateriaisXlsx(visible),
+            onPressed:
+                visible.isEmpty ? null : () => _exportMateriaisXlsx(visible),
           ),
         ],
       ),
@@ -207,13 +217,15 @@ class _MateriaisPageViewState extends State<_MateriaisPageView> {
                   FilterChip(
                     label: const Text('Ativos'),
                     selected: _statusFilter == MaterialStatus.ativo,
-                    onSelected: (_) => setState(() => _statusFilter = MaterialStatus.ativo),
+                    onSelected: (_) =>
+                        setState(() => _statusFilter = MaterialStatus.ativo),
                   ),
                   const SizedBox(width: 8),
                   FilterChip(
                     label: const Text('Inativos'),
                     selected: _statusFilter == MaterialStatus.inativo,
-                    onSelected: (_) => setState(() => _statusFilter = MaterialStatus.inativo),
+                    onSelected: (_) =>
+                        setState(() => _statusFilter = MaterialStatus.inativo),
                   ),
                 ],
               ),
@@ -269,13 +281,15 @@ class _MateriaisPageViewState extends State<_MateriaisPageView> {
                   children: [
                     Text(
                       item.nome,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     _statusChip(item.status),
                   ],
                 ),
                 const Divider(height: 16),
-                Text('Preço / kg: R\$ ${item.preco.toStringAsFixed(2)}'),
+                Text(
+                    'Preço / ${item.unidadeMedida}: R\$ ${item.preco.toStringAsFixed(2)}'),
                 const SizedBox(height: 4),
                 Text('Tipo de Partilha: ${item.partilha}'),
                 if (!widget.viewOnly) ...[
@@ -311,12 +325,22 @@ class _MateriaisPageViewState extends State<_MateriaisPageView> {
         scrollDirection: Axis.horizontal,
         child: DataTable(
           columns: [
-            const DataColumn(label: Text('Material', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Valor/kg', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Tipo de Partilha', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold))),
+            const DataColumn(
+                label: Text('Material',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            const DataColumn(
+                label: Text('Valor/unidade',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            const DataColumn(
+                label: Text('Tipo de Partilha',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            const DataColumn(
+                label: Text('Status',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
             if (!widget.viewOnly)
-              const DataColumn(label: Text('Ações', style: TextStyle(fontWeight: FontWeight.bold))),
+              const DataColumn(
+                  label: Text('Ações',
+                      style: TextStyle(fontWeight: FontWeight.bold))),
           ],
           rows: items.map((item) {
             return DataRow(cells: [
