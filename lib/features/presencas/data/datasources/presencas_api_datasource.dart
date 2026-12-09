@@ -72,7 +72,35 @@ class PresencasApiDatasource {
         .toList();
   }
 
-  Future<List<PresencaModel>> getPresencasCooperativa(String cooperativaId) async {
+  Future<List<PresencaModel>> getMinhasPresencasPorData({
+    required String cooperadoId,
+    required String cooperativaId,
+    required String data,
+  }) async {
+    final dateParts = data.split('/');
+    final apiDate = dateParts.length == 3
+        ? '${dateParts[2]}-${dateParts[1]}-${dateParts[0]}'
+        : data;
+    final query = Uri(queryParameters: {
+      'cooperadoId': cooperadoId,
+      'cooperativaId': cooperativaId,
+    }).query;
+    final response = await _apiClient.request(
+      'GET',
+      '/api/presencas/me/${Uri.encodeComponent(apiDate)}?$query',
+      requireAuth: true,
+    );
+    final decoded = _apiClient.decodeBody(response);
+    if (decoded == null) return [];
+    final list = decoded is List ? decoded : [decoded];
+    return list
+        .whereType<Map>()
+        .map((item) => PresencaModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<List<PresencaModel>> getPresencasCooperativa(
+      String cooperativaId) async {
     final response = await _apiClient.request(
       'GET',
       '/api/presencas/cooperativas/$cooperativaId',
@@ -124,14 +152,20 @@ class PresencasApiDatasource {
     required String status,
     String? observacao,
   }) async {
+    final normalizedStatus = status.toUpperCase();
+    if (!const {'CONFIRMADO', 'REJEITADO', 'AUSENTE'}
+        .contains(normalizedStatus)) {
+      throw ArgumentError.value(
+          status, 'status', 'Status de avaliação inválido');
+    }
     final query = Uri(queryParameters: {'cooperativaId': cooperativaId}).query;
-    final isRejeitado = status.toUpperCase() == 'REJEITADO';
+    final isRejeitado = normalizedStatus == 'REJEITADO';
     final endpoint = isRejeitado ? 'rejeitar' : 'confirmar';
     final response = await _apiClient.request(
       'PUT',
       '/api/presencas/$presencaId/$endpoint?$query',
       body: {
-        'status': status.toUpperCase(),
+        'status': normalizedStatus,
         if (observacao != null) 'observacaoCooperativa': observacao,
       },
       requireAuth: true,
@@ -149,12 +183,20 @@ class PresencasApiDatasource {
     required String status,
   }) async {
     if (presencaIds.isEmpty) return [];
+    final normalizedStatus = status.toUpperCase();
+    if (!const {'CONFIRMADO', 'AUSENTE'}.contains(normalizedStatus)) {
+      throw ArgumentError.value(
+        status,
+        'status',
+        'A avaliação em lote aceita apenas CONFIRMADO ou AUSENTE',
+      );
+    }
     final response = await _apiClient.request(
       'POST',
       '/api/presencas/cooperativas/$cooperativaId/avaliar-lote',
       body: {
         'presencaIds': presencaIds,
-        'status': status.toUpperCase(),
+        'status': normalizedStatus,
       },
       requireAuth: true,
     );

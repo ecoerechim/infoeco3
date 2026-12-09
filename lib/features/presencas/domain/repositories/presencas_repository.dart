@@ -13,6 +13,12 @@ abstract class PresencasRepository {
     required String cooperativaId,
   });
 
+  Future<List<PresencaModel>> getMinhasPresencasPorData({
+    required String cooperadoId,
+    required String cooperativaId,
+    required String data,
+  });
+
   Future<List<PresencaModel>> getPresencasCooperativa(String cooperativaId);
 
   Future<PresencaModel> avaliarPresenca({

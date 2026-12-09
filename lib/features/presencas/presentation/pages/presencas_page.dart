@@ -65,10 +65,10 @@ class _WidgetTableState extends State<WidgetTable> {
   bool isCooperado = false;
   bool loading = true;
   String? _identityError;
+  String? _loadError;
   int _limiteHistorico = 7;
 
-  bool _selectedManha = false;
-  bool _selectedTarde = false;
+  final Set<String> _selectedTurnos = {};
 
   @override
   void initState() {
@@ -131,7 +131,9 @@ class _WidgetTableState extends State<WidgetTable> {
         });
       }
     } catch (e) {
-      debugPrint('Erro ao carregar presenças da API: $e');
+      if (mounted) {
+        setState(() => _loadError = 'Erro ao carregar presenças: $e');
+      }
     }
   }
 
@@ -139,7 +141,7 @@ class _WidgetTableState extends State<WidgetTable> {
     final headers = ['NOME', 'DATA', 'TURNO', 'APROVADO'];
     final rows = _docs.map((item) {
       final nome = item.nomeCooperado ?? nomeCooperado ?? '';
-      final data = item.data;
+      final data = _formatarDataPresenca(item.data);
       final turno = item.turno;
       final aprovado = item.confirmadoPelaCooperativa ? 'Sim' : 'Não';
       return [nome, data, turno, aprovado];
@@ -154,10 +156,10 @@ class _WidgetTableState extends State<WidgetTable> {
   }
 
   Future<void> _registrarPresencaTurno() async {
-    if (!_selectedManha && !_selectedTarde) {
+    if (_selectedTurnos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Selecione ao menos um turno (Manhã e/ou Tarde)!')),
+            content: Text('Selecione ao menos um turno de trabalho.')),
       );
       return;
     }
@@ -172,42 +174,45 @@ class _WidgetTableState extends State<WidgetTable> {
       return;
     }
 
-    String turnoString;
-    if (_selectedManha && _selectedTarde) {
-      turnoString = 'INTEGRAL';
-    } else if (_selectedManha) {
-      turnoString = 'MANHA';
-    } else {
-      turnoString = 'TARDE';
+    final selected = List<String>.from(_selectedTurnos);
+    final failures = <String>[];
+    var succeeded = 0;
+    for (final turno in selected) {
+      try {
+        await _presencasDatasource.confirmarPresenca(
+          cooperadoId: uid!,
+          cooperativaId: cooperativaUid!,
+          data: _formatarData(DateTime.now()),
+          turno: turno,
+        );
+        succeeded++;
+        _selectedTurnos.remove(turno);
+      } catch (error) {
+        failures.add('$turno: $error');
+      }
     }
 
-    try {
-      await _presencasDatasource.confirmarPresenca(
-        cooperadoId: uid!,
-        cooperativaId: cooperativaUid!,
-        data: _formatarData(DateTime.now()),
-        turno: turnoString,
+    await _carregarPresencasApi();
+
+    if (mounted) {
+      final message = failures.isEmpty
+          ? 'Presença${succeeded == 1 ? '' : 's'} registrada${succeeded == 1 ? '' : 's'}: ${selected.join(', ')}.'
+          : 'Registradas $succeeded de ${selected.length}. Falhas: ${failures.join('; ')}';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 6),
+        ),
       );
-
-      await _carregarPresencasApi();
-
-      if (mounted) {
-        setState(() {
-          _selectedManha = false;
-          _selectedTarde = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Presença ($turnoString) registrada com sucesso!')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao registrar presença: $e')),
-        );
-      }
+      setState(() {});
     }
+  }
+
+  String _formatarDataPresenca(String value) {
+    final parts = value.contains('/')
+        ? value.split('/')
+        : value.split('-').reversed.toList();
+    return parts.length == 3 ? '${parts[0]}/${parts[1]}/${parts[2]}' : value;
   }
 
   String _formatarData(DateTime data) {
@@ -245,7 +250,7 @@ class _WidgetTableState extends State<WidgetTable> {
           for (final doc in limitedDocs)
             DataRow(cells: [
               DataCell(Text(doc.nomeCooperado ?? nomeCooperado ?? 'Cooperado')),
-              DataCell(Text(doc.data)),
+              DataCell(Text(_formatarDataPresenca(doc.data))),
               DataCell(Text(doc.turno)),
               DataCell(
                   Text(doc.confirmadoPelaCooperativa ? 'Sim' : 'Pendente')),
@@ -264,11 +269,11 @@ class _WidgetTableState extends State<WidgetTable> {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (_identityError != null)
+        if (_identityError != null || _loadError != null)
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              _identityError!,
+              _identityError ?? _loadError!,
               style: const TextStyle(color: Colors.red),
               textAlign: TextAlign.center,
             ),
@@ -295,34 +300,29 @@ class _WidgetTableState extends State<WidgetTable> {
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilterChip(
-                        label: const Text('Manhã'),
-                        selected: _selectedManha,
-                        selectedColor: Colors.green.shade200,
-                        onSelected: (val) {
-                          setState(() {
-                            _selectedManha = val;
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilterChip(
-                        label: const Text('Tarde'),
-                        selected: _selectedTarde,
-                        selectedColor: Colors.green.shade200,
-                        onSelected: (val) {
-                          setState(() {
-                            _selectedTarde = val;
-                          });
-                        },
-                      ),
-                    ),
-                  ],
+                Wrap(
+                  spacing: 8,
+                  children: const {
+                    'MANHA': 'Manhã',
+                    'TARDE': 'Tarde',
+                    'NOITE': 'Noite',
+                    'INTEGRAL': 'Integral',
+                  }.entries.map((turno) {
+                    return FilterChip(
+                      label: Text(turno.value),
+                      selected: _selectedTurnos.contains(turno.key),
+                      selectedColor: Colors.green.shade200,
+                      onSelected: (selected) {
+                        setState(() {
+                          if (selected) {
+                            _selectedTurnos.add(turno.key);
+                          } else {
+                            _selectedTurnos.remove(turno.key);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(

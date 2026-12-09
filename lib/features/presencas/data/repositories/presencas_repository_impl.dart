@@ -34,6 +34,19 @@ class PresencasRepositoryImpl implements PresencasRepository {
   }
 
   @override
+  Future<List<PresencaModel>> getMinhasPresencasPorData({
+    required String cooperadoId,
+    required String cooperativaId,
+    required String data,
+  }) {
+    return _datasource.getMinhasPresencasPorData(
+      cooperadoId: cooperadoId,
+      cooperativaId: cooperativaId,
+      data: data,
+    );
+  }
+
+  @override
   Future<List<PresencaModel>> getPresencasCooperativa(String cooperativaId) {
     return _datasource.getPresencasCooperativa(cooperativaId);
   }

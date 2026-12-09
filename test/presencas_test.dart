@@ -141,6 +141,48 @@ void main() {
       expect(list.first.id, 'p1');
     });
 
+    test('date history parses all shifts returned by the API', () async {
+      late Uri capturedUri;
+      final mockClient = MockClient((request) async {
+        capturedUri = request.url;
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'morning',
+              'cooperativaId': 'coop-1',
+              'cooperadoId': 'user-1',
+              'data': '2026-10-15',
+              'turno': 'MANHA',
+              'status': 'PENDENTE',
+            },
+            {
+              'id': 'night',
+              'cooperativaId': 'coop-1',
+              'cooperadoId': 'user-1',
+              'data': '2026-10-15',
+              'turno': 'NOITE',
+              'status': 'CONFIRMADO',
+            },
+          ]),
+          200,
+        );
+      });
+      final datasource = PresencasApiDatasource(
+        baseUrl: 'http://localhost:8086',
+        httpClient: mockClient,
+      );
+
+      final list = await datasource.getMinhasPresencasPorData(
+        cooperadoId: 'user-1',
+        cooperativaId: 'coop-1',
+        data: '15/10/2026',
+      );
+
+      expect(capturedUri.path, '/api/presencas/me/2026-10-15');
+      expect(capturedUri.queryParameters['cooperadoId'], 'user-1');
+      expect(list.map((item) => item.turno), ['MANHA', 'NOITE']);
+    });
+
     test('filtrarPresencasCooperativa sends all selected filters to the API',
         () async {
       late Uri capturedUri;
@@ -210,6 +252,66 @@ void main() {
         'status': 'CONFIRMADO',
       });
       expect(result.single.status, StatusPresenca.confirmado);
+    });
+
+    test('individual evaluation uses the rejection route and includes note',
+        () async {
+      late Uri capturedUri;
+      late String capturedBody;
+      final mockClient = MockClient((request) async {
+        capturedUri = request.url;
+        capturedBody = request.body;
+        return http.Response(
+          jsonEncode({
+            'id': 'p1',
+            'cooperativaId': 'coop-1',
+            'cooperadoId': 'person-1',
+            'data': '2026-10-15',
+            'turno': 'TARDE',
+            'status': 'REJEITADO',
+            'observacaoCooperativa': 'Dados divergentes',
+          }),
+          200,
+        );
+      });
+      final datasource = PresencasApiDatasource(
+        baseUrl: 'http://localhost:8086',
+        httpClient: mockClient,
+      );
+
+      final result = await datasource.avaliarPresenca(
+        presencaId: 'p1',
+        cooperativaId: 'coop-1',
+        status: 'REJEITADO',
+        observacao: 'Dados divergentes',
+      );
+
+      expect(capturedUri.path, '/api/presencas/p1/rejeitar');
+      expect(jsonDecode(capturedBody), {
+        'status': 'REJEITADO',
+        'observacaoCooperativa': 'Dados divergentes',
+      });
+      expect(result.status, StatusPresenca.rejeitado);
+    });
+
+    test('bulk evaluation rejects unsupported statuses before the request',
+        () async {
+      final mockClient = MockClient((_) async {
+        fail('An invalid bulk status must not be sent to the API');
+      });
+      final datasource = PresencasApiDatasource(
+        baseUrl: 'http://localhost:8086',
+        httpClient: mockClient,
+      );
+
+      await expectLater(
+        datasource.avaliarPresencasEmLote(
+          cooperativaId: 'coop-1',
+          presencaIds: ['p1'],
+          status: 'REJEITADO',
+        ),
+        throwsArgumentError,
+      );
     });
   });
 

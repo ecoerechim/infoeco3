@@ -107,7 +107,13 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
         data: _dateController.text.trim(),
         status: _selectedStatus,
       );
-      presencas.sort((a, b) => b.data.compareTo(a.data));
+      presencas.sort((a, b) {
+        final aDate = _parseDate(a.data);
+        final bDate = _parseDate(b.data);
+        if (aDate == null || bDate == null) return b.data.compareTo(a.data);
+        final dateOrder = bDate.compareTo(aDate);
+        return dateOrder != 0 ? dateOrder : a.turno.compareTo(b.turno);
+      });
       if (!mounted) return;
       setState(() {
         _presencas = presencas;
@@ -139,6 +145,8 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
   }
 
   DateTime? _parseDate(String value) {
+    final isoDate = DateTime.tryParse(value);
+    if (isoDate != null) return isoDate;
     final parts = value.split('/');
     if (parts.length != 3) return null;
     final day = int.tryParse(parts[0]);
@@ -146,6 +154,14 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
     final year = int.tryParse(parts[2]);
     if (day == null || month == null || year == null) return null;
     return DateTime(year, month, day);
+  }
+
+  String _formatarDataPresenca(String value) {
+    final date = _parseDate(value);
+    if (date == null) return value;
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
   }
 
   String _nomeCooperado(String cooperadoId) {
@@ -194,6 +210,67 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
     }
   }
 
+  Future<void> _avaliarPresencaIndividual(
+    PresencaModel presenca,
+    String status,
+  ) async {
+    final cooperativeId = cooperativaUid;
+    final presenceId = presenca.id;
+    if (cooperativeId == null || presenceId == null) return;
+
+    final observationController = TextEditingController();
+    final observation = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Avaliar presença: $status'),
+        content: TextField(
+          controller: observationController,
+          maxLength: 1000,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Observação (opcional)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, observationController.text.trim()),
+            child: const Text('Salvar avaliação'),
+          ),
+        ],
+      ),
+    );
+    observationController.dispose();
+    if (observation == null || !mounted) return;
+
+    setState(() => _isUpdating = true);
+    try {
+      await _presencasDatasource.avaliarPresenca(
+        presencaId: presenceId,
+        cooperativaId: cooperativeId,
+        status: status,
+        observacao: observation.isEmpty ? null : observation,
+      );
+      await _carregarPresencas();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Presença avaliada: $status.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao avaliar presença: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isUpdating = false);
+    }
+  }
+
   void _exportCsv() {
     final headers = [
       'NOME',
@@ -205,7 +282,7 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
     final rows = _presencas.map((presenca) {
       return [
         _nomeCooperado(presenca.cooperadoId),
-        presenca.data,
+        _formatarDataPresenca(presenca.data),
         presenca.turno,
         presenca.status.label,
         presenca.confirmadoPeloCooperado ? 'Sim' : 'Não',
@@ -448,13 +525,14 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
                                 );
                               }
                             },
-                      columns: const [
+                      columns: [
                         DataColumn(label: Text('COOPERADO')),
                         DataColumn(label: Text('DATA')),
                         DataColumn(label: Text('TURNO')),
                         DataColumn(label: Text('STATUS')),
                         DataColumn(label: Text('PRESENÇA DECLARADA')),
                         DataColumn(label: Text('CONFIRMAÇÃO')),
+                        if (!widget.viewOnly) DataColumn(label: Text('AÇÕES')),
                       ],
                       rows: visiblePresencas.map((presenca) {
                         final id = presenca.id;
@@ -487,7 +565,8 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
                           cells: [
                             DataCell(
                                 Text(_nomeCooperado(presenca.cooperadoId))),
-                            DataCell(Text(presenca.data)),
+                            DataCell(
+                                Text(_formatarDataPresenca(presenca.data))),
                             DataCell(Text(presenca.turno)),
                             DataCell(Text(presenca.status.label)),
                             DataCell(
@@ -504,6 +583,32 @@ class _PresencasCooperativaPageState extends State<PresencasCooperativaPage> {
                                     : 'Pendente',
                               ),
                             ),
+                            if (!widget.viewOnly)
+                              DataCell(
+                                PopupMenuButton<String>(
+                                  tooltip: 'Avaliar presença',
+                                  enabled: !_isUpdating,
+                                  onSelected: (status) =>
+                                      _avaliarPresencaIndividual(
+                                    presenca,
+                                    status,
+                                  ),
+                                  itemBuilder: (context) => const [
+                                    PopupMenuItem(
+                                      value: 'CONFIRMADO',
+                                      child: Text('Confirmar'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'REJEITADO',
+                                      child: Text('Rejeitar'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'AUSENTE',
+                                      child: Text('Marcar como ausente'),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         );
                       }).toList(),
