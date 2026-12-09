@@ -18,9 +18,9 @@ class LargeMenuButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: onPressed,
       style: ButtonStyle(
-        minimumSize: MaterialStateProperty.all(const Size(300, 75)),
-        backgroundColor: MaterialStateProperty.all(backgroundColor),
-        shape: MaterialStateProperty.all<RoundedRectangleBorder>(
+        minimumSize: WidgetStateProperty.all(const Size(300, 75)),
+        backgroundColor: WidgetStateProperty.all(backgroundColor),
+        shape: WidgetStateProperty.all<RoundedRectangleBorder>(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10.0),
           ),

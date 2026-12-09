@@ -12,6 +12,7 @@ class CustomTextFormField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final Widget? suffixIcon;
   final void Function(String)? onChanged;
+  final TextInputType? keyboardType;
 
   const CustomTextFormField({
     super.key,
@@ -22,12 +23,13 @@ class CustomTextFormField extends StatelessWidget {
     this.inputFormatters,
     this.suffixIcon,
     this.onChanged,
+    this.keyboardType,
   });
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300), 
+      constraints: const BoxConstraints(maxWidth: 300),
       child: SizedBox(
         width: double.infinity,
         child: TextFormField(
@@ -36,6 +38,7 @@ class CustomTextFormField extends StatelessWidget {
           validator: validator,
           inputFormatters: inputFormatters,
           onChanged: onChanged,
+          keyboardType: keyboardType,
           decoration: InputDecoration(
             fillColor: Colors.grey.shade200,
             filled: true,
