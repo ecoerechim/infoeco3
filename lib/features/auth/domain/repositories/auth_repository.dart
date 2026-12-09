@@ -7,6 +7,8 @@ abstract class AuthRepository {
     required String password,
   });
 
+  Future<void> sendPasswordResetEmail(String email);
+
   Future<void> register(RegisterRequest request);
 
   Future<void> verifyPhone({

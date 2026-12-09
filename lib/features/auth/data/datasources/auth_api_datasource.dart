@@ -59,6 +59,55 @@ class AuthApiDatasource {
     return LoginResponse.fromJson(body, accessToken: idToken);
   }
 
+  String _extractErrorMessage(String body) {
+    if (body.trim().isEmpty) return '';
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        return (decoded['message'] ?? decoded['error'] ?? '').toString();
+      }
+      return decoded is String ? decoded : body;
+    } catch (_) {
+      return body;
+    }
+  }
+
+  Future<void> changePassword({
+    required String accessToken,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await _httpClient.post(
+      Uri.parse('$baseUrl/api/auth/senha/trocar'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'senhaAtual': currentPassword,
+        'novaSenha': newPassword,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_extractErrorMessage(response.body).isEmpty
+          ? 'Não foi possível alterar a senha.'
+          : _extractErrorMessage(response.body));
+    }
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    final response = await _httpClient.post(
+      Uri.parse('$baseUrl/api/auth/senha/redefinir'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email.trim()}),
+    );
+    if (response.statusCode != 200 && response.statusCode != 202) {
+      throw Exception(_extractErrorMessage(response.body).isEmpty
+          ? 'Não foi possível solicitar a redefinição da senha.'
+          : _extractErrorMessage(response.body));
+    }
+  }
+
   Future<void> register(RegisterRequest request) async {
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/auth/registrar'),
@@ -69,7 +118,9 @@ class AuthApiDatasource {
     );
 
     if (response.statusCode != 200 && response.statusCode != 201) {
-      throw Exception('Erro ao registrar usuário: ${response.body}');
+      final message = _extractErrorMessage(response.body);
+      throw Exception(
+          message.isEmpty ? 'Não foi possível cadastrar o usuário.' : message);
     }
   }
 }

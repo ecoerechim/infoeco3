@@ -6,9 +6,9 @@ import '../models/register_request.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthApiDatasource datasource;
-  final AuthFirebaseDatasource firebaseDatasource;
+  final AuthFirebaseDatasource? firebaseDatasource;
 
-  AuthRepositoryImpl(this.datasource, this.firebaseDatasource);
+  AuthRepositoryImpl(this.datasource, [this.firebaseDatasource]);
 
   @override
   Future<LoginResponse> login({
@@ -19,19 +19,33 @@ class AuthRepositoryImpl implements AuthRepository {
       identifier: identifier,
       password: password,
     );
-    final idToken = await firebaseDatasource.signInWithCustomToken(
-      loginResponse.firebaseCustomToken,
+    final accessToken = loginResponse.accessToken;
+    if (accessToken.isEmpty) {
+      throw const FormatException(
+        'A API não retornou um token de sessão válido.',
+      );
+    }
+    final profile = await datasource.getCurrentUser(accessToken);
+    return LoginResponse(
+      accessToken: accessToken,
+      refreshToken: loginResponse.refreshToken,
+      firebaseCustomToken: '',
+      nome: profile.nome ?? loginResponse.nome,
+      role: profile.role.isEmpty ? loginResponse.role : profile.role,
+      id: profile.id ?? loginResponse.id,
+      cooperativaId: profile.cooperativaId ?? loginResponse.cooperativaId,
+      prefeituraId: profile.prefeituraId ?? loginResponse.prefeituraId,
     );
-    return datasource.getCurrentUser(idToken);
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) {
+    return datasource.sendPasswordResetEmail(email);
   }
 
   @override
   Future<void> register(RegisterRequest request) async {
-    final idToken = await firebaseDatasource.linkEmailAndPassword(
-      email: request.email,
-      password: request.password,
-    );
-    await datasource.register(request.copyWith(idToken: idToken));
+    await datasource.register(request);
   }
 
   @override
@@ -39,22 +53,16 @@ class AuthRepositoryImpl implements AuthRepository {
     required String phoneNumber,
     required void Function(String verificationId) onCodeSent,
     required void Function(String errorMessage) onVerificationFailed,
-  }) {
-    return firebaseDatasource.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      onCodeSent: onCodeSent,
-      onVerificationFailed: onVerificationFailed,
-    );
+  }) async {
+    throw StateError(
+        'A verificação de telefone não é mais usada pelo cadastro.');
   }
 
   @override
   Future<void> verifyOtp({
     required String verificationId,
     required String smsCode,
-  }) {
-    return firebaseDatasource.verifyOtp(
-      verificationId: verificationId,
-      smsCode: smsCode,
-    );
+  }) async {
+    throw StateError('A verificação de SMS não é mais usada pelo cadastro.');
   }
 }
