@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:convert';
 import 'package:csv/csv.dart';
 import 'package:excel/excel.dart';
@@ -41,9 +40,11 @@ class XlsxExporter {
           fileExtension: 'xlsx',
           mimeType: MimeType.microsoftExcel,
         );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Arquivo Excel "$fileName.xlsx" salvo com sucesso!')),
-        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Arquivo Excel "$fileName.xlsx" salvo com sucesso!')),
+          );
+        }
       } else {
         // MOBILE: EXPORT AS XLSX (EXCEL)
         final directory = await getTemporaryDirectory();
@@ -55,14 +56,18 @@ class XlsxExporter {
         if (result.type != ResultType.done) {
           throw Exception('Could not open file: ${result.message}');
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Arquivo Excel "$fileName.xlsx" salvo com sucesso!')),
-        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Arquivo Excel "$fileName.xlsx" salvo com sucesso!')),
+          );
+        }
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao exportar arquivo: $e')),
-      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao exportar arquivo: $e')),
+        );
+      }
     }
   }
 }

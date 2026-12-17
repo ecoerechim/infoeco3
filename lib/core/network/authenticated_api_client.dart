@@ -38,7 +38,7 @@ class AuthenticatedApiClient {
     if (requireAuth && (token == null || token.isEmpty)) {
       throw ApiException(
         401,
-        'Não autorizado: Token JWT ausente ou expirado. Por favor, faça login novamente.',
+        'Não autorizado: Sessão ausente ou expirada. Por favor, faça login novamente.',
       );
     }
 
