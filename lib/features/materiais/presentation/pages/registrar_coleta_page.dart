@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/network/authenticated_api_client.dart';
+import '../../../../core/storage/session_storage.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../data/datasources/materiais_api_datasource.dart';
 import '../../data/models/coleta_model.dart';
@@ -10,7 +11,7 @@ import '../../data/repositories/materiais_repository_impl.dart';
 import '../controllers/materiais_controller.dart';
 import 'materiais_coletados_page.dart';
 
-class RegistrarColetaPage extends StatelessWidget {
+class RegistrarColetaPage extends StatefulWidget {
   const RegistrarColetaPage({
     super.key,
     this.viewOnly = false,
@@ -19,16 +20,46 @@ class RegistrarColetaPage extends StatelessWidget {
   final bool viewOnly;
 
   @override
+  State<RegistrarColetaPage> createState() => _RegistrarColetaPageState();
+}
+
+class _RegistrarColetaPageState extends State<RegistrarColetaPage> {
+  final SessionStorage _sessionStorage = SessionStorage();
+  String? _cooperativaId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCooperativaId();
+  }
+
+  Future<void> _loadCooperativaId() async {
+    final id = await _sessionStorage.getCooperativaId();
+    if (mounted) {
+      setState(() {
+        _cooperativaId = id;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_cooperativaId == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return ChangeNotifierProvider(
       create: (_) => MateriaisController(
         MateriaisRepositoryImpl(
           MateriaisApiDatasource(
             AuthenticatedApiClient(context.read<TokenStorage>()),
+            cooperativaId: _cooperativaId,
           ),
         ),
       )..load(status: MaterialStatus.ativo),
-      child: _RegistrarColetaPageView(viewOnly: viewOnly),
+      child: _RegistrarColetaPageView(viewOnly: widget.viewOnly),
     );
   }
 }
