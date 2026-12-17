@@ -9,29 +9,15 @@ void main() {
       datasource = AuthFirebaseDatasource();
     });
 
-    test('allows the documented debug SMS flow and accepts only its test code',
+    test('throws StateError when attempting phone verification without Firebase',
         () async {
-      String? verificationId;
-      String? verificationError;
-
-      await datasource.verifyPhoneNumber(
-        phoneNumber: '+5554999999999',
-        onCodeSent: (value) => verificationId = value,
-        onVerificationFailed: (value) => verificationError = value,
-      );
-
-      expect(verificationError, isNull);
-      expect(verificationId, 'verificationId_debug_123456');
-      await datasource.verifyOtp(
-        verificationId: verificationId!,
-        smsCode: '123456',
-      );
       await expectLater(
-        datasource.verifyOtp(
-          verificationId: verificationId!,
-          smsCode: '000000',
+        datasource.verifyPhoneNumber(
+          phoneNumber: '+5554999999999',
+          onCodeSent: (_) {},
+          onVerificationFailed: (_) {},
         ),
-        throwsA(isA<Exception>()),
+        throwsA(isA<StateError>()),
       );
     });
 

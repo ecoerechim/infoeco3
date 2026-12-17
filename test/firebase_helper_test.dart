@@ -9,13 +9,11 @@ void main() {
       expect(FirebaseHelper.isInitialized, isFalse);
     });
 
-    test('auth returns null safely when Firebase is not initialized', () {
-      expect(FirebaseHelper.auth, isNull);
-    });
-
-    test('currentUser returns null safely when Firebase is not initialized',
-        () {
-      expect(FirebaseHelper.currentUser, isNull);
+    test(
+        'initializeFirebaseSafely returns false safely when Firebase is not initialized',
+        () async {
+      final initialized = await FirebaseHelper.initializeFirebaseSafely();
+      expect(initialized, isFalse);
     });
 
     test(

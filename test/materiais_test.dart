@@ -14,17 +14,7 @@ import 'package:infoeco_client/features/materiais/presentation/controllers/mater
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  String createValidJwt() {
-    final header = base64Url
-        .encode(utf8.encode(jsonEncode({'alg': 'HS256', 'typ': 'JWT'})));
-    final exp = (DateTime.now().millisecondsSinceEpoch ~/ 1000) + 3600;
-    final payload = base64Url.encode(utf8.encode(jsonEncode({
-      'sub': '123',
-      'role': 'COOPERATIVA',
-      'exp': exp,
-    })));
-    return '$header.$payload.sig';
-  }
+  const sessionToken = 'session_token_123';
 
   group('MaterialModel tests', () {
     test('fromJson & toJson serialization', () {
@@ -140,7 +130,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       tokenStorage = TokenStorage();
-      await tokenStorage.saveToken(createValidJwt());
+      await tokenStorage.saveToken(sessionToken);
     });
 
     test('getAll handles list and paginated wrapper responses', () async {
@@ -300,7 +290,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       tokenStorage = TokenStorage();
-      await tokenStorage.saveToken(createValidJwt());
+      await tokenStorage.saveToken(sessionToken);
     });
 
     test('load populates materiais and updates state', () async {

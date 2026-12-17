@@ -9,16 +9,7 @@ import 'package:infoeco_client/core/storage/token_storage.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  String createValidJwt() {
-    final header = base64Url.encode(utf8.encode(jsonEncode({'alg': 'HS256', 'typ': 'JWT'})));
-    final exp = (DateTime.now().millisecondsSinceEpoch ~/ 1000) + 3600;
-    final payload = base64Url.encode(utf8.encode(jsonEncode({
-      'sub': '123',
-      'role': 'PREFEITURA',
-      'exp': exp,
-    })));
-    return '$header.$payload.sig';
-  }
+  const sessionToken = 'session_token_prefeitura_123';
 
   group('AuthenticatedApiClient tests', () {
     late TokenStorage tokenStorage;
@@ -46,8 +37,7 @@ void main() {
     });
 
     test('Includes Authorization: Bearer <token> in headers when valid token exists', () async {
-      final validJwt = createValidJwt();
-      await tokenStorage.saveToken(validJwt);
+      await tokenStorage.saveToken(sessionToken);
 
       Map<String, String>? capturedHeaders;
 
@@ -70,7 +60,7 @@ void main() {
 
       expect(response.statusCode, 200);
       expect(capturedHeaders, isNotNull);
-      expect(capturedHeaders!['Authorization'], 'Bearer $validJwt');
+      expect(capturedHeaders!['Authorization'], 'Bearer $sessionToken');
     });
 
     test('Omits Authorization by default for public backend endpoints',
@@ -93,8 +83,7 @@ void main() {
     });
 
     test('Clears token and throws 401 ApiException when server returns 401', () async {
-      final validJwt = createValidJwt();
-      await tokenStorage.saveToken(validJwt);
+      await tokenStorage.saveToken(sessionToken);
 
       final mockClient = MockClient((request) async {
         return http.Response(jsonEncode({'message': 'Unauthorized'}), 401);
