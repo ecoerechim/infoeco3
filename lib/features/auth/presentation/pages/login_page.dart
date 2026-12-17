@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:infoeco_client/features/menu/presentation/pages/menu_page.dart';
 import 'package:infoeco_client/widgets/form_fields.dart';
+import 'package:infoeco_client/features/auth/presentation/pages/password_reset_page.dart';
 import '../controllers/auth_controller.dart';
 import '../states/auth_state.dart';
 
@@ -43,7 +44,9 @@ class _LoginPageState extends State<LoginPage> {
           );
         } else if (authController.state.status == AuthStatus.error) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(authController.state.errorMessage ?? 'Erro ao entrar')),
+            SnackBar(
+                content: Text(
+                    authController.state.errorMessage ?? 'Erro ao entrar')),
           );
         }
       }
@@ -75,7 +78,10 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 30),
                 const Text(
                   'Bem-vindo de volta!',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 30),
@@ -83,7 +89,9 @@ class _LoginPageState extends State<LoginPage> {
                 CustomTextFormField(
                   label: 'E-mail, CPF ou Telefone',
                   controller: _identifierController,
-                  validator: (value) => value == null || value.isEmpty ? 'Informe seu acesso' : null,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Informe seu acesso'
+                      : null,
                 ),
                 const SizedBox(height: 20),
 
@@ -94,7 +102,9 @@ class _LoginPageState extends State<LoginPage> {
                   obscureText: !_isPasswordVisible,
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                      _isPasswordVisible
+                          ? Icons.visibility
+                          : Icons.visibility_off,
                       color: Colors.green,
                     ),
                     onPressed: () {
@@ -103,7 +113,9 @@ class _LoginPageState extends State<LoginPage> {
                       });
                     },
                   ),
-                  validator: (value) => value == null || value.isEmpty ? 'Informe sua senha' : null,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Informe sua senha'
+                      : null,
                 ),
                 const SizedBox(height: 40),
 
@@ -111,24 +123,33 @@ class _LoginPageState extends State<LoginPage> {
                 SizedBox(
                   width: 300,
                   child: ElevatedButton(
-                    onPressed: authStatus == AuthStatus.loading ? null : _submit,
+                    onPressed:
+                        authStatus == AuthStatus.loading ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                     child: authStatus == AuthStatus.loading
                         ? const CircularProgressIndicator(color: Colors.white)
                         : const Text(
                             'ENTRAR',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white),
                           ),
                   ),
                 ),
                 const SizedBox(height: 20),
                 TextButton(
                   onPressed: () {
-                    // TODO: Implementar recuperação de senha unificada se necessário
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PasswordResetPage(),
+                      ),
+                    );
                   },
                   child: const Text(
                     'Esqueceu a senha?',
