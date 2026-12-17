@@ -1,4 +1,4 @@
-name: infoeco3
+name: infoeco_client
 description: Ferramenta Organizacional direcionada às Associações e Cooperativas de Catadores de Erechim - RS.
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -28,9 +28,6 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
-  firebase_auth: ^6.5.4
-  firebase_core: ^4.11.0
-  firebase_storage: ^13.4.3
   file_picker: ^11.0.2
   image_picker: ^1.1.2
   table_calendar: ^3.0.9
@@ -48,10 +45,6 @@ dependencies:
   mask_text_input_formatter: ^2.5.0
   get: ^4.6.6
   shelf: ^1.4.1
-  cloud_firestore: ^6.6.0
-  
-
-
   intl: any
   shared_preferences: ^2.5.3
   provider: ^6.1.5
@@ -63,7 +56,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  http: ^1.1.0
   table: ^0.0.1-dev
   flutter_launcher_icons: ^0.14.4
   dart_code_metrics: ^4.19.2
