@@ -30,7 +30,7 @@ class AuthRepositoryImpl implements AuthRepository {
       accessToken: accessToken,
       refreshToken: loginResponse.refreshToken,
       firebaseCustomToken: '',
-      nome: profile.nome ?? loginResponse.nome,
+      nome: profile.nome.isEmpty ? loginResponse.nome : profile.nome,
       role: profile.role.isEmpty ? loginResponse.role : profile.role,
       id: profile.id ?? loginResponse.id,
       cooperativaId: profile.cooperativaId ?? loginResponse.cooperativaId,

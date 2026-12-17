@@ -1,39 +1,26 @@
 // Este arquivo é o ponto de entrada principal do aplicativo.
 // Ele inicializa o Firebase e define a tela inicial do aplicativo.
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:infoeco3/features/auth/presentation/pages/login_page.dart';
-import 'package:infoeco3/features/auth/presentation/pages/register_page.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:infoeco3/firebase_options.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:infoeco_client/features/auth/presentation/pages/login_page.dart';
+import 'package:infoeco_client/features/auth/presentation/pages/register_page.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:infoeco3/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:infoeco3/features/auth/domain/usecases/sign_in_use_case.dart';
-import 'package:infoeco3/features/auth/domain/usecases/register_use_case.dart';
-import 'package:infoeco3/features/auth/data/repositories/auth_repository_impl.dart';
-import 'package:infoeco3/features/auth/data/datasources/auth_api_datasource.dart';
-import 'package:infoeco3/features/auth/data/datasources/auth_firebase_datasource.dart';
-import 'package:infoeco3/core/storage/token_storage.dart';
-import 'package:infoeco3/core/config/api_config.dart';
+import 'package:infoeco_client/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:infoeco_client/features/auth/domain/usecases/sign_in_use_case.dart';
+import 'package:infoeco_client/features/auth/domain/usecases/register_use_case.dart';
+import 'package:infoeco_client/features/auth/domain/usecases/send_password_reset_email_use_case.dart';
+import 'package:infoeco_client/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:infoeco_client/features/auth/data/datasources/auth_api_datasource.dart';
+import 'package:infoeco_client/features/auth/data/datasources/auth_firebase_datasource.dart';
+import 'package:infoeco_client/core/storage/token_storage.dart';
+import 'package:infoeco_client/core/storage/session_storage.dart';
+import 'package:infoeco_client/core/config/api_config.dart';
+import 'package:infoeco_client/features/menu/presentation/pages/menu_page.dart';
+import 'package:infoeco_client/features/perfil/data/datasources/user_profile_datasource.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // No Linux, o Firebase pode não estar configurado.
-  // Envolvemos em um try-catch para permitir que o app inicie mesmo sem Firebase,
-  // já que agora usamos a API customizada para autenticação.
-  try {
-    // Inicialização do Firebase com tratamento de erro
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } catch (e) {
-    debugPrint('Aviso: Firebase não inicializado: $e');
-  }
 
   runApp(const MyApp());
 }
@@ -49,17 +36,19 @@ class MyApp extends StatelessWidget {
       providers: [
         Provider(create: (_) => TokenStorage()),
         Provider(create: (_) => AuthApiDatasource(baseUrl)),
-        Provider(create: (_) => AuthFirebaseDatasource()),
-        ProxyProvider2<AuthApiDatasource, AuthFirebaseDatasource,
-            AuthRepositoryImpl>(
-          update: (_, apiDatasource, firebaseDatasource, __) =>
-              AuthRepositoryImpl(apiDatasource, firebaseDatasource),
+        ProxyProvider<AuthApiDatasource, AuthRepositoryImpl>(
+          update: (_, apiDatasource, __) =>
+              AuthRepositoryImpl(apiDatasource, null),
         ),
         ProxyProvider<AuthRepositoryImpl, SignInUseCase>(
           update: (_, repository, __) => SignInUseCase(repository),
         ),
         ProxyProvider<AuthRepositoryImpl, RegisterUseCase>(
           update: (_, repository, __) => RegisterUseCase(repository),
+        ),
+        ProxyProvider<AuthRepositoryImpl, SendPasswordResetEmailUseCase>(
+          update: (_, repository, __) =>
+              SendPasswordResetEmailUseCase(repository),
         ),
         ChangeNotifierProxyProvider3<SignInUseCase, RegisterUseCase,
             TokenStorage, AuthController>(
@@ -112,13 +101,106 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
+  bool _isCheckingSession = true;
+  bool _hasSession = false;
+  String? _sessionError;
+
   @override
   void initState() {
     super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    final token = await TokenStorage().getValidToken();
+    final userId = await SessionStorage().getUserId();
+    if (token == null || token.isEmpty || userId == null || userId.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _isCheckingSession = false;
+        _hasSession = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isCheckingSession = true;
+      _sessionError = null;
+    });
+    try {
+      await UserProfileService().getUserProfileInfo();
+      if (!mounted) return;
+      setState(() {
+        _hasSession = true;
+        _isCheckingSession = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _hasSession = false;
+        _sessionError = error.toString();
+        _isCheckingSession = false;
+      });
+    }
+  }
+
+  Future<void> _useDifferentAccount() async {
+    await TokenStorage().clear();
+    await SessionStorage().clearSession();
+    if (!mounted) return;
+    setState(() {
+      _hasSession = false;
+      _sessionError = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isCheckingSession) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_hasSession) return const MenuPage();
+    if (_sessionError != null) {
+      return Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.green,
+          title: Text(widget.title),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off, size: 48),
+                const SizedBox(height: 12),
+                const Text(
+                  'Não foi possível validar a sessão. Verifique a conexão e tente novamente.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _sessionError!,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: _restoreSession,
+                  child: const Text('Tentar novamente'),
+                ),
+                TextButton(
+                  onPressed: _useDifferentAccount,
+                  child: const Text('Usar outra conta'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -143,10 +225,8 @@ class _MyHomePageState extends State<MyHomePage> {
             ) ??
             false;
 
-        if (confirmExit) {
-          if (mounted) {
-            Navigator.of(context).pop();
-          }
+        if (confirmExit && context.mounted) {
+          Navigator.of(context).pop();
         }
       },
       child: Scaffold(
