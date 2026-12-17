@@ -161,42 +161,77 @@ class _MenuPageState extends State<MenuPage> {
     final isCooperado = profile.role == UserRole.cooperado;
 
     return PopScope(
-      canPop: false,
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final bool confirmLogout = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Confirmar Saída'),
-                content: const Text(
-                    'Você tem certeza que deseja sair do aplicativo?'),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Cancelar'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Sair'),
-                  ),
-                ],
-              ),
-            ) ??
-            false;
+        if (!didPop) {
+          final bool confirmLogout = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Confirmar Saída'),
+                  content: const Text(
+                      'Você tem certeza que deseja sair da conta?'),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Cancelar'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: const Text('Sair'),
+                    ),
+                  ],
+                ),
+              ) ??
+              false;
 
-        if (confirmLogout) {
-          await _menuController.signOut();
-          if (!context.mounted) return;
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (context) => const MyApp()),
-            (Route<dynamic> route) => false,
-          );
+          if (confirmLogout) {
+            await _menuController.signOut();
+            if (!context.mounted) return;
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (context) => const MyApp()),
+              (Route<dynamic> route) => false,
+            );
+          }
         }
       },
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Menu'),
           backgroundColor: Colors.green,
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () async {
+              final bool confirmLogout = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Confirmar Saída'),
+                      content: const Text(
+                          'Você tem certeza que deseja sair da conta?'),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Cancelar'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('Sair'),
+                        ),
+                      ],
+                    ),
+                  ) ??
+                  false;
+
+              if (confirmLogout) {
+                await _menuController.signOut();
+                if (!context.mounted) return;
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (context) => const MyApp()),
+                  (Route<dynamic> route) => false,
+                );
+              }
+            },
+          ),
         ),
         body: SingleChildScrollView(
           scrollDirection: Axis.vertical,
@@ -383,14 +418,6 @@ class _MenuPageState extends State<MenuPage> {
       _menuItem(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const RegistrarColetaPage()),
-        ),
-        text: 'REGISTRAR COLETA',
-        color: Colors.indigo,
-      ),
-      _menuItem(
-        onPressed: () => Navigator.push(
-          context,
           MaterialPageRoute(
             builder: (context) => const MateriaisPage(viewOnly: false),
           ),
@@ -407,14 +434,6 @@ class _MenuPageState extends State<MenuPage> {
         onPressed: () => _openFinanceForCooperativa(context, cooperativaId),
         text: 'CONSULTAR ESTOQUE',
         color: Colors.blue,
-      ),
-      _menuItem(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const RegistrarColetaPage()),
-        ),
-        text: 'REGISTRAR PESAGEM',
-        color: const Color.fromARGB(255, 255, 179, 65),
       ),
       _menuItem(
         onPressed: () => Navigator.push(
